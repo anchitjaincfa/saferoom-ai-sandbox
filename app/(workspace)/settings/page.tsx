@@ -1,5 +1,15 @@
-import { Placeholder } from "@/components/placeholder";
+import { SettingsPanel } from "@/components/control/settings-panel";
+import { SectionHeading } from "@/components/ui";
 
 export default function SettingsPage() {
-  return <Placeholder title="Preferences" description="Workspace presentation and explicit browser-only reset controls." />;
+  return (
+    <main id="main-content" className="workspace-page">
+      <SectionHeading
+        eyebrow="Workspace"
+        title="Preferences & trust"
+        description="Understand the active demo persona, fixed presentation defaults, browser-only overlays, and the reset boundary."
+      />
+      <SettingsPanel />
+    </main>
+  );
 }
