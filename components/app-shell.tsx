@@ -21,6 +21,7 @@ function NavLink({
   label,
   icon: Icon,
   compact = false,
+  groupRoot,
 }: {
   href: string;
   label: string;
