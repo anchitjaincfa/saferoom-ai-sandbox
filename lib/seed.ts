@@ -8,7 +8,6 @@ import type {
   RunAttempt,
   ScreenshotEvidence,
   TestResult,
-  TraceEdge,
 } from "./domain";
 
 export const DEMO_NOW = "2026-07-26T18:00:00.000Z";
