@@ -1,7 +1,6 @@
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
 import { AlertTriangle, Check, OctagonAlert } from "lucide-react";
 import type { Severity, Verdict } from "@/lib/domain";
-import { verdictLabel } from "@/lib/policy";
 
 export function cx(...values: Array<string | false | null | undefined>) {
   return values.filter(Boolean).join(" ");
@@ -42,6 +41,13 @@ const verdictClasses: Record<Verdict, string> = {
   verified: "bg-[var(--verified-fill)] text-[var(--verified-ink)]",
 };
 
+const verdictLabels: Record<Verdict, string> = {
+  blocked: "Blocked",
+  changes_requested: "Changes requested",
+  review_recommended: "Review recommended",
+  verified: "Verified",
+};
+
 export function StatusBadge({ verdict, compact = false }: { verdict: Verdict; compact?: boolean }) {
   const Icon = verdict === "verified" ? Check : verdict === "review_recommended" ? AlertTriangle : OctagonAlert;
   return (
@@ -53,7 +59,7 @@ export function StatusBadge({ verdict, compact = false }: { verdict: Verdict; co
       )}
     >
       <Icon aria-hidden="true" className="size-3.5" />
-      {verdictLabel[verdict]}
+      {verdictLabels[verdict]}
     </span>
   );
 }

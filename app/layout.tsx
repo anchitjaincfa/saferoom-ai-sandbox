@@ -14,7 +14,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en">
       <body>
-        <a className="sr-only focus:not-sr-only" href="#main-content">
+        <a className="skip-link sr-only" href="#main-content">
           Skip to main content
         </a>
         {children}

@@ -26,18 +26,22 @@ function NavLink({
   label: string;
   icon: LucideIcon;
   compact?: boolean;
+  groupRoot?: string;
 }) {
   const pathname = usePathname();
-  const active = pathname === href || pathname.startsWith(`${href}/`) || (href.includes("/configuration/") && pathname.startsWith("/configuration")) || (href.includes("/oversight/") && pathname.startsWith("/oversight"));
+  const active = pathname === href || pathname.startsWith(`${href}/`) || (groupRoot ? pathname.startsWith(groupRoot) : false);
   return (
     <Link
       href={href}
       className={cx(
         "flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-bold transition",
-        active ? "bg-[#e7f3ee] text-[var(--ink)]" : "text-[#bad0c8] hover:bg-white/8 hover:text-white",
+        active
+          ? "focus-ring-light bg-[#e7f3ee] text-[var(--ink)]"
+          : "focus-ring-dark text-[#bad0c8] hover:bg-white/8 hover:text-white",
         compact && "justify-center px-2",
       )}
       aria-current={active ? "page" : undefined}
+      aria-label={compact ? label : undefined}
     >
       <Icon className="size-4.5" aria-hidden="true" />
       {!compact ? <span>{label}</span> : null}
@@ -93,7 +97,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <p className="text-sm text-[var(--ink-muted)]">Northstar engineering · browser-only state</p>
           </div>
           <div className="flex items-center gap-2">
-            <label className="hidden text-xs font-bold text-[var(--ink-muted)] sm:block" htmlFor="persona">
+            <label className="persona-label text-xs font-bold text-[var(--ink-muted)]" htmlFor="persona">
               Viewing as
             </label>
             <select
@@ -101,6 +105,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               value={state.persona}
               onChange={(event) => setPersona(event.target.value as Persona)}
               className="min-h-11 rounded-xl border border-[var(--border)] bg-white px-3 text-sm font-bold"
+              aria-label="Viewing as persona"
               title="Demo personas change visible actions only and are not authentication."
             >
               {personas.map((persona) => (

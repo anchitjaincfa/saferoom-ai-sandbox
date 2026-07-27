@@ -2,6 +2,7 @@ import {
   Activity,
   BookOpenCheck,
   Boxes,
+  CirclePlay,
   FileClock,
   Gauge,
   KeyRound,
@@ -16,8 +17,8 @@ import {
 export const primaryRoutes = [
   { href: "/dashboard", label: "Overview", icon: Gauge },
   { href: "/runs", label: "Runs", icon: ListChecks },
-  { href: "/configuration/environments", label: "Configuration", icon: SlidersHorizontal },
-  { href: "/oversight/approvals", label: "Oversight", icon: ShieldCheck },
+  { href: "/configuration/environments", label: "Configuration", icon: SlidersHorizontal, groupRoot: "/configuration" },
+  { href: "/oversight/approvals", label: "Oversight", icon: ShieldCheck, groupRoot: "/oversight" },
 ] as const;
 
 export const configurationRoutes = [
@@ -33,6 +34,7 @@ export const oversightRoutes = [
 ] as const;
 
 export const utilityRoutes = [
+  { href: "/demo", label: "Guided demo", icon: CirclePlay },
   { href: "/trust", label: "Trust & architecture", icon: Activity },
   { href: "/settings", label: "Preferences", icon: Settings },
 ] as const;
