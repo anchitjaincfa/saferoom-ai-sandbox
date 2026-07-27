@@ -96,13 +96,17 @@ function PolicyPackCard({
 export function PolicyLab() {
   const state = useDemoState();
   const [selectedKey, setSelectedKey] = useState("balanced:3");
+  const [storageError, setStorageError] = useState("");
   const selectedPack =
     policyPacks.find((pack) => `${pack.id}:${pack.version}` === selectedKey) ?? policyPacks[1];
   const wasReEvaluated = state.reEvaluatedAttemptIds.includes(testTamperAttempt.id);
 
   const originalPack = getPolicyPack("balanced", 2);
   const currentPack = getPolicyPack("balanced", 3);
-  const originalEvaluation = evaluateAttempt(testTamperAttempt, originalPack, "2026-07-26T14:23:00.000Z");
+  const originalEvaluatedAt = new Date(
+    new Date(testTamperAttempt.startedAt).getTime() + testTamperAttempt.durationMs,
+  ).toISOString();
+  const originalEvaluation = evaluateAttempt(testTamperAttempt, originalPack, originalEvaluatedAt);
   const browserEvaluation = evaluateAttempt(testTamperAttempt, currentPack, DEMO_NOW);
   const comparison = compareEvaluations(originalEvaluation, browserEvaluation);
 
@@ -119,7 +123,7 @@ export function PolicyLab() {
             <h2 id="pack-catalog-heading" className="text-xl font-black tracking-[-0.03em]">Versioned policy packs</h2>
             <p className="mt-1 text-sm text-[var(--ink-muted)]">Choose a pack to inspect its exact rules and predicates.</p>
           </div>
-          <span className="text-xs font-bold text-[var(--ink-muted)]">3 immutable demo versions</span>
+          <span className="text-xs font-bold text-[var(--ink-muted)]">{policyPacks.length} immutable demo versions</span>
         </div>
         <div className="mt-4 grid gap-4 lg:grid-cols-3">
           {policyPacks.map((pack) => {
@@ -207,19 +211,28 @@ export function PolicyLab() {
             </div>
             <button
               type="button"
-              onClick={() => markReEvaluated(testTamperAttempt.id)}
+              onClick={() => {
+                setStorageError(
+                  markReEvaluated(testTamperAttempt.id)
+                    ? ""
+                    : "This browser blocked local storage. The re-evaluation marker was not saved.",
+                );
+              }}
               className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--ink)] px-4 py-2 text-sm font-black text-white hover:bg-[var(--accent-strong)]"
             >
               <Play className="size-4" aria-hidden="true" />
               {wasReEvaluated ? "Recompute in browser" : "Run v3 in browser"}
             </button>
+            {storageError ? (
+              <p className="text-sm font-bold text-[var(--blocked-ink)] lg:text-right" role="alert">{storageError}</p>
+            ) : null}
           </div>
 
           <div className="grid gap-px bg-[var(--border)] md:grid-cols-[1fr_auto_1fr]">
             <div className="bg-[var(--surface)] p-5">
               <div className="flex items-center justify-between gap-3">
                 <p className="text-xs font-black uppercase tracking-wider text-[var(--ink-muted)]">
-                  Original recorded evaluation
+                  Evaluation under the run&apos;s recorded pack
                 </p>
                 <History className="size-4 text-[var(--ink-muted)]" aria-hidden="true" />
               </div>
@@ -228,8 +241,8 @@ export function PolicyLab() {
                 <span className="font-mono text-xs">Balanced v2</span>
               </div>
               <p className="mt-3 text-xs leading-5 text-[var(--ink-muted)]">
-                Evaluation ID: {originalEvaluation.id}<br />
-                Recorded: 2026-07-26 14:23 UTC · unchanged by this demo
+                Deterministic output: {originalEvaluation.id}<br />
+                Browser-computed from the recorded attempt under Balanced v2
               </p>
               <ul className="mt-4 grid gap-2">
                 {originalEvaluation.findings.map((finding) => (
@@ -291,8 +304,13 @@ export function PolicyLab() {
             </div>
           </div>
 
-          {wasReEvaluated ? (
-            <div className="border-t border-[var(--border)] bg-[#f9fbf9] p-5" role="status" aria-live="polite">
+          <div
+            className={wasReEvaluated ? "border-t border-[var(--border)] bg-[#f9fbf9] p-5" : "sr-only"}
+            role="status"
+            aria-live="polite"
+          >
+            {wasReEvaluated ? (
+              <>
               <p className="font-black">Comparison by stable finding identity</p>
               <div className="mt-3 grid gap-3 sm:grid-cols-3">
                 <div className="rounded-xl border border-[var(--border)] bg-white p-3">
@@ -309,11 +327,13 @@ export function PolicyLab() {
                 </div>
               </div>
               <p className="mt-3 text-xs leading-5 text-[var(--ink-muted)]">
-                v3 replaces the broad assertion-count warning with two critical, diff-specific findings. That is a new
-                interpretation of historical evidence, not proof that the original evaluator produced it.
+                {comparison.resolved.map((finding) => finding.ruleId).join(", ") || "No rules"} no longer emitted;{" "}
+                {comparison.added.map((finding) => finding.ruleId).join(", ") || "no rules"} added. This is a new
+                interpretation of historical evidence, not proof that a stored evaluator produced it.
               </p>
-            </div>
-          ) : null}
+              </>
+            ) : null}
+          </div>
         </Card>
       </section>
     </div>

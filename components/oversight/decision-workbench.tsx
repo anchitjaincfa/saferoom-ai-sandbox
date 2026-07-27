@@ -16,7 +16,7 @@ import { Card, SeverityBadge, StatusBadge, cx } from "@/components/ui";
 import { addDecision, useDemoState } from "@/lib/demo-store";
 import type { DecisionKind, DecisionRecord, Persona } from "@/lib/domain";
 import { evaluateAttempt } from "@/lib/policy";
-import { decisionsForRun, getPolicyPack, runs } from "@/lib/seed";
+import { decisionsForRun, getPolicyPack, runs, seededDecisions } from "@/lib/seed";
 
 const personaLabels: Record<Persona, string> = {
   owner: "Owner",
@@ -33,6 +33,8 @@ const decisionLabels: Record<DecisionKind, string> = {
   rejected: "Reject",
 };
 
+const decisionedAttemptIds = new Set(seededDecisions.map((decision) => decision.attemptId));
+
 const reviewQueue = runs
   .flatMap((run) =>
     run.attempts.map((attempt) => {
@@ -45,7 +47,7 @@ const reviewQueue = runs
       return { run, attempt, evaluation, policyPack };
     }),
   )
-  .filter((item) => item.evaluation.verdict !== "verified")
+  .filter((item) => item.evaluation.verdict !== "verified" || decisionedAttemptIds.has(item.attempt.id))
   .sort((left, right) => right.evaluation.createdAt.localeCompare(left.evaluation.createdAt));
 
 function formatUtc(timestamp: string) {
@@ -309,7 +311,7 @@ export function DecisionWorkbench() {
           <div className="border-t border-[var(--border)] p-4 text-right">
             <Link
               href={`/runs/${selected.run.id}/attempts/${selected.attempt.number}`}
-              className="text-sm font-black text-[var(--interactive)] underline decoration-2 underline-offset-4"
+              className="inline-flex min-h-11 items-center text-sm font-black text-[var(--interactive)] underline decoration-2 underline-offset-4"
             >
               Open full evidence review
             </Link>
@@ -399,12 +401,14 @@ export function DecisionWorkbench() {
               </button>
             </div>
 
-            {confirmation ? (
-              <p className="mt-4 flex items-center gap-2 rounded-xl bg-[var(--verified-fill)] p-3 text-sm font-bold text-[var(--verified-ink)]" role="status" aria-live="polite">
-                <CheckCircle2 className="size-4" aria-hidden="true" />
-                {confirmation}
-              </p>
-            ) : null}
+            <p
+              className={confirmation ? "mt-4 flex items-center gap-2 rounded-xl bg-[var(--verified-fill)] p-3 text-sm font-bold text-[var(--verified-ink)]" : "sr-only"}
+              role="status"
+              aria-live="polite"
+            >
+              {confirmation ? <CheckCircle2 className="size-4" aria-hidden="true" /> : null}
+              {confirmation}
+            </p>
           </div>
         </Card>
 

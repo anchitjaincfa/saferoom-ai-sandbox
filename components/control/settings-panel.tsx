@@ -10,8 +10,8 @@ const personaDetails: Record<Persona, { label: string; review: string; author: s
   owner: { label: "Owner", review: "All recorded evidence", author: "May record decisions" },
   admin: { label: "Admin", review: "All recorded evidence", author: "May record decisions" },
   reviewer: { label: "Reviewer", review: "All recorded evidence", author: "May record decisions" },
-  developer: { label: "Developer", review: "All recorded evidence", author: "Decision controls disabled" },
-  viewer: { label: "Viewer", review: "All recorded evidence", author: "Decision controls disabled" },
+  developer: { label: "Developer", review: "May inspect and re-evaluate", author: "Decision controls disabled" },
+  viewer: { label: "Viewer", review: "May inspect and re-evaluate", author: "Decision controls disabled" },
 };
 
 export function SettingsPanel() {

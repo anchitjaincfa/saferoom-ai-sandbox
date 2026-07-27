@@ -110,7 +110,7 @@ export function KitchenSink() {
               <div>
                 <LoaderCircle className="mx-auto size-6 animate-spin text-[var(--accent)]" aria-hidden="true" />
                 <p className="mt-3 font-black">Evaluating evidence</p>
-                <p className="mt-1 text-xs text-[var(--ink-muted)]">Loading state announces busy status.</p>
+                <p className="mt-1 text-xs text-[var(--ink-muted)]">The in-progress region is marked busy.</p>
               </div>
             </div>
             <div className="grid min-h-56 place-items-center bg-[var(--surface)] p-5 text-center">

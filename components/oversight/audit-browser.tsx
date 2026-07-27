@@ -6,7 +6,7 @@ import { Card, cx } from "@/components/ui";
 import { useDemoState } from "@/lib/demo-store";
 import { decisionsForRun, runs } from "@/lib/seed";
 
-type AuditOrigin = "evidence" | "decision";
+type AuditOrigin = "evidence" | "decision" | "annotation";
 
 interface AuditEntry {
   id: string;
@@ -71,8 +71,19 @@ export function AuditBrowser() {
         outcome: decision.supersededById ? "Superseded" : "Recorded",
       })),
     );
-    return [...evidence, ...decisions].sort((left, right) => right.timestamp.localeCompare(left.timestamp));
-  }, [state.decisions]);
+    const annotations: AuditEntry[] = state.annotations.map((annotation) => ({
+      id: annotation.id,
+      timestamp: annotation.createdAt,
+      origin: "annotation" as const,
+      title: "Evidence annotation",
+      detail: annotation.text,
+      runId: runs.find((run) => run.attempts.some((attempt) => attempt.id === annotation.attemptId))?.id ?? "unknown-run",
+      attemptId: annotation.attemptId,
+      source: `browser-only annotation · evidence ${annotation.evidenceId}`,
+      outcome: "Recorded",
+    }));
+    return [...evidence, ...decisions, ...annotations].sort((left, right) => right.timestamp.localeCompare(left.timestamp));
+  }, [state.annotations, state.decisions]);
 
   const normalizedQuery = query.trim().toLowerCase();
   const filtered = entries.filter(
@@ -91,9 +102,10 @@ export function AuditBrowser() {
   return (
     <div className="mt-8 space-y-6">
       <div className="rounded-2xl border border-[#b9d7ce] bg-[#eaf7f2] p-4 text-sm leading-6 text-[#234d44]">
-        <strong className="font-black">Two origins, one chronology.</strong> Recorded evidence comes from immutable demo
-        fixtures. Human decisions include seeded examples plus records saved in this browser; reset clears only browser
-        overlays.
+        <strong className="font-black">Distinct origins, one chronology.</strong> Recorded evidence comes from immutable
+        demo fixtures. Decisions and annotations include seeded examples plus records saved in this browser; reset clears
+        only browser overlays. Re-evaluation markers have no timestamp in the frozen demo contract, so they are
+        intentionally excluded from this chronological view.
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
@@ -149,6 +161,7 @@ export function AuditBrowser() {
                 <option value="all">All origins</option>
                 <option value="evidence">Recorded evidence</option>
                 <option value="decision">Human decisions</option>
+                <option value="annotation">Browser annotations</option>
               </select>
             </div>
           </div>
@@ -173,7 +186,9 @@ export function AuditBrowser() {
                         "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.7rem] font-black uppercase tracking-wider",
                         entry.origin === "evidence"
                           ? "bg-[#e6f1ee] text-[var(--accent-strong)]"
-                          : "bg-[#e7edff] text-[#214991]",
+                          : entry.origin === "decision"
+                            ? "bg-[#e7edff] text-[#214991]"
+                            : "bg-[var(--review-fill)] text-[var(--review-ink)]",
                       )}
                     >
                       {entry.origin === "evidence" ? (
@@ -181,7 +196,11 @@ export function AuditBrowser() {
                       ) : (
                         <UserRoundCheck className="size-3" aria-hidden="true" />
                       )}
-                      {entry.origin === "evidence" ? "Recorded evidence" : "Human decision"}
+                      {entry.origin === "evidence"
+                        ? "Recorded evidence"
+                        : entry.origin === "decision"
+                          ? "Human decision"
+                          : "Browser annotation"}
                     </span>
                     <span className="rounded-full bg-[var(--surface-muted)] px-2.5 py-1 text-xs font-bold">
                       {entry.outcome}

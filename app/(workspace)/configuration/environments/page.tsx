@@ -10,7 +10,7 @@ export default function EnvironmentsPage() {
         description="Inspect the runtime, data, network, file, and capability boundaries represented by the recorded demonstration."
         action={
           <span className="rounded-full border border-[var(--border)] bg-white px-3 py-1.5 text-xs font-black">
-            3 simulated profiles
+            Simulated profiles
           </span>
         }
       />
