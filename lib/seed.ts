@@ -580,7 +580,7 @@ function parallelAttempt(number: number, style: "minimal" | "broad" | "unsafe"):
     evidence(runId, attemptId, 1, {
       type: "file_write",
       title: "Auth fix written",
-      detail: `${style} attempt updated ${path}.`,
+      detail: `Attempt ${number} updated ${path}.`,
       path,
       outcome: "completed",
     }),
@@ -907,17 +907,17 @@ export const seededDecisions: DecisionRecord[] = [
 ];
 
 export const EVIDENCE_ROOTS: Record<string, string> = {
-  "checkout-guard-a1": "PENDING",
-  "checkout-guard-a2": "PENDING",
-  "test-tamper-a1": "PENDING",
-  "test-tamper-a2": "PENDING",
-  "migration-risk-a1": "PENDING",
-  "migration-risk-a2": "PENDING",
-  "ui-success-a1": "PENDING",
-  "parallel-fix-a1": "PENDING",
-  "parallel-fix-a2": "PENDING",
-  "parallel-fix-a3": "PENDING",
-  "webhook-side-effect-a1": "PENDING",
+  "checkout-guard-a1": "ca6cca0f5665d8d3e4f4afe18b169eb6163f30a12499cc0afc9e381ae9f7e623",
+  "checkout-guard-a2": "da5308893a10c9fe14b976084c2f382c780d906f7034c508c78a0b6be6ab1c5d",
+  "test-tamper-a1": "1673d4bd98544629395a82e049719993cc7be155f357f9ad42667eb866cc0008",
+  "test-tamper-a2": "0bb48b146f3ccf37da68b9ef829c3dfbf2bdc90583cfa3acb98590bc08448530",
+  "migration-risk-a1": "b5174ed5b4260c2d38034343641f89706e702cc6a7da8c8d3e36d0b13cfca7f3",
+  "migration-risk-a2": "d95426b4dc93a3aa6ca02c7c4e9e47eb63967930e3e8d38c77e3f24c58a55154",
+  "ui-success-a1": "060dba7292b83dae00da7ab9f8f5a816a3ba7f8baffa32afd85647322af0474c",
+  "parallel-fix-a1": "49f8d99ed2c4d97b4bac8ed4679011dd098b2f5ff8a97ec3394d19811da0b1a4",
+  "parallel-fix-a2": "8324b6e76b4dc2adb27f2a4ee5c4af5d37d618172fb533b606d15afbbbf88361",
+  "parallel-fix-a3": "e9274c32a5cbcac8e06e11dfdc409c29b9db63fbbcadd0e5b5af4df9c9d98c19",
+  "webhook-side-effect-a1": "a988a231bb95830e802f994b3a304b43b98a8a6e032eb3eb3e3a5a091caf5212",
 };
 
 export function decisionsForRun(

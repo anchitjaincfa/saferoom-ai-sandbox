@@ -22,7 +22,11 @@ describe("integrity manifest", () => {
 
     expect(manifest.eventCount).toBe(events.length);
     expect(await firstBrokenIndex(events, tampered)).toBe(2);
-    expect(await firstBrokenIndex(events, [...events, events[0]])).toBe(events.length);
+    const appended = [
+      ...events,
+      { ...events.at(-1)!, id: "checkout-guard-a1:e5", sequence: events.length },
+    ];
+    expect(await firstBrokenIndex(events, appended)).toBe(events.length);
     expect(await firstBrokenIndex(events, events.slice(0, -1))).toBe(events.length - 1);
     const resequenced = events.map((event, index) =>
       index === 0
