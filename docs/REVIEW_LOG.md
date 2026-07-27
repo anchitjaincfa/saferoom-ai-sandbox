@@ -82,3 +82,13 @@ Disposition: both evaluations are honestly labeled browser-computed under explic
 The three reviewed pull requests were squash-merged as PRs #1, #2, and #3. Integrated CI run 30253902442 passed audit, lint, typecheck, tests, and production build.
 
 Rendered desktop/mobile QA on the production Vercel alias found two defects source review missed: an unlayered global anchor color overrode Tailwind link colors, making dark CTAs and rail items unreadable; and a default annotation target triggered smooth scrolling past the run header on plain loads. Both were corrected in commit `df3c023`, with CI run 30254161566 green. Browser QA then verified landing contrast, zero initial run-detail scroll, responsive navigation without horizontal overflow, guided-demo click and keyboard progression, run search, persona and mobile decision gates, browser-local decision history, and deterministic v2-to-v3 policy re-evaluation.
+
+## Final integration gate
+
+A monolithic Claude integration review was terminated after producing no output beyond the established review window. It was replaced by three independent checks with disjoint rubrics.
+
+- Route and UX cohesion: **PASS**. Confirmed every documented route is real, no `Placeholder` is imported by a page, canonical redirects/404s work, anchor colors are visible, explicit evidence links still scroll while plain run loads do not, and mobile boundaries align at 901px.
+- Trust, security, and ledger accuracy: **PASS**. Confirmed exact CSP/HSTS disclosure, scoped integrity claims, zero live-execution claims, exact dependency/action pins, clean audit, and the prior review trail.
+- Evidence, policy, and decision coherence: **Fail, corrected; final PASS**. Claude found that `generateEvidenceReport` existed and was tested but the UI only advertised it. Commit `84d7c40` wired the real generator into the run cockpit with an inspectable preview, copy and `.md` download actions, exact active-decision binding, scoped claims, honest failure states, and annotation-storage preservation. The stale README audit-export claim was removed. CI run 30256040434 passed audit, lint, typecheck, tests, and production build; live Vercel QA expanded the generated report; focused Claude re-review returned **PASS**.
+
+Final acceptance: all three independent integration checks **PASS** with no blockers.
