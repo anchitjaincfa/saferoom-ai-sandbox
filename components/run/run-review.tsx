@@ -104,8 +104,8 @@ function ReviewCockpit({
   };
   const requestedTestId = searchParams.get("test");
   const selectedTestId = attempt.tests.some((test) => test.id === requestedTestId) ? requestedTestId : null;
-  const selectedFileId =
-    attempt.files.find((file) => file.id === selection.fileId)?.id ?? attempt.files[0]?.id ?? null;
+  const explicitlySelectedFileId = attempt.files.find((file) => file.id === selection.fileId)?.id ?? null;
+  const selectedFileId = explicitlySelectedFileId ?? attempt.files[0]?.id ?? null;
   const selectedEventId = attempt.events.find((event) => event.id === selection.eventId)?.id ?? null;
   const selectedEvidenceId =
     tab === "changes"
@@ -115,6 +115,14 @@ function ReviewCockpit({
         : tab === "trace"
           ? selectedEventId
           : null;
+  const hasExplicitEvidenceSelection =
+    tab === "changes"
+      ? Boolean(explicitlySelectedFileId || selection.hunkId)
+      : tab === "activity"
+        ? Boolean(selectedEventId || selectedTestId)
+        : tab === "trace"
+          ? Boolean(selectedEventId)
+          : false;
   const selectedAnnotations = state.annotations.filter(
     (annotation) => annotation.attemptId === attempt.id && annotation.evidenceId === selectedEvidenceId,
   );
@@ -141,11 +149,11 @@ function ReviewCockpit({
   }, [attempt, comparisonAttempt, evaluation, pack]);
 
   useEffect(() => {
-    if (!selectedEvidenceId) return;
+    if (!selectedEvidenceId || !hasExplicitEvidenceSelection) return;
     document
       .getElementById(`evidence-${selectedEvidenceId}`)
       ?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [selectedEvidenceId, tab]);
+  }, [hasExplicitEvidenceSelection, selectedEvidenceId, tab]);
 
   function selectEvidence(ref: EvidenceRef, findingId?: string) {
     if (ref.scope === "event") {
