@@ -28,14 +28,15 @@ const latestAttempts = runs.map((run) => {
   };
 });
 
-const reviewQueue = [...attempts]
+const needsAttention = [...attempts]
   .filter(({ evaluation }) => evaluation.verdict !== "verified")
   .sort(
     (left, right) =>
       verdictOrder[right.evaluation.verdict] - verdictOrder[left.evaluation.verdict] ||
       right.attempt.startedAt.localeCompare(left.attempt.startedAt),
-  )
-  .slice(0, 4);
+  );
+
+const reviewQueue = needsAttention.slice(0, 4);
 
 export default function DashboardPage() {
   const eventCount = attempts.reduce((total, item) => total + item.attempt.events.length, 0);
@@ -60,7 +61,7 @@ export default function DashboardPage() {
 
       <section aria-label="Workspace metrics" className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Metric label="Recorded runs" value={String(runs.length)} detail={`${attempts.length} attempts in this demo dataset`} />
-        <Metric label="Needs attention" value={String(reviewQueue.length)} detail="Attempts with a non-verified policy verdict" />
+        <Metric label="Needs attention" value={String(needsAttention.length)} detail="Attempts with a non-verified policy verdict" />
         <Metric label="Evidence events" value={String(eventCount)} detail="Raw recorder facts available for inspection" />
         <Metric
           label="Expected roots"
@@ -82,7 +83,7 @@ export default function DashboardPage() {
               </p>
             </div>
             <span className="rounded-full bg-[var(--surface-muted)] px-3 py-1 text-xs font-black">
-              {reviewQueue.length} shown
+              {reviewQueue.length} of {needsAttention.length} shown
             </span>
           </div>
           {reviewQueue.length ? (
@@ -162,7 +163,7 @@ export default function DashboardPage() {
           </div>
         </div>
         <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {latestAttempts
+          {[...latestAttempts]
             .sort((left, right) => right.attempt.startedAt.localeCompare(left.attempt.startedAt))
             .map(({ run, attempt, evaluation }) => (
               <Link key={run.id} href={`/runs/${run.id}/attempts/${attempt.number}`} className="group">

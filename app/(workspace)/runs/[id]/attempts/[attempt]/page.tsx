@@ -16,7 +16,7 @@ export default async function RunAttemptPage({
 }) {
   const { id, attempt: attemptParam } = await params;
   const run = getRun(id);
-  const attemptNumber = Number(attemptParam);
+  const attemptNumber = /^[1-9]\d*$/.test(attemptParam) ? Number(attemptParam) : Number.NaN;
   const attempt = run && Number.isInteger(attemptNumber) ? getAttempt(run, attemptNumber) : undefined;
   if (!run || !attempt) notFound();
 

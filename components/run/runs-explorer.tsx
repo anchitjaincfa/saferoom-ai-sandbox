@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Filter, Search, X } from "lucide-react";
 import { Card, StatusBadge } from "@/components/ui";
 import type { Run, Verdict } from "@/lib/domain";
-import { evaluateAttempt } from "@/lib/policy";
+import { evaluateAttempt, verdictLabel } from "@/lib/policy";
 import { getPolicyPack } from "@/lib/seed";
 import { formatDuration, formatRecordedAt } from "./presentation";
 
@@ -27,7 +27,7 @@ export function RunsExplorer({ runs }: { runs: Run[] }) {
   );
 
   const filtered = records.filter(({ run, evaluation }) => {
-    const haystack = [run.task, run.repository, run.branch, run.agent, run.model, evaluation.verdict]
+    const haystack = [run.task, run.repository, run.branch, run.agent, run.model, evaluation.verdict, verdictLabel[evaluation.verdict]]
       .join(" ")
       .toLocaleLowerCase();
     return (!normalizedQuery || haystack.includes(normalizedQuery)) && (verdict === "all" || evaluation.verdict === verdict);

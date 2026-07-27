@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -102,8 +102,19 @@ function ReviewCockpit({
     findingId: searchParams.get("finding"),
     hunkId: searchParams.get("hunk"),
   };
-  const selectedTestId = searchParams.get("test");
-  const selectedEvidenceId = selection.eventId ?? selection.fileId ?? selectedTestId;
+  const requestedTestId = searchParams.get("test");
+  const selectedTestId = attempt.tests.some((test) => test.id === requestedTestId) ? requestedTestId : null;
+  const selectedFileId =
+    attempt.files.find((file) => file.id === selection.fileId)?.id ?? attempt.files[0]?.id ?? null;
+  const selectedEventId = attempt.events.find((event) => event.id === selection.eventId)?.id ?? null;
+  const selectedEvidenceId =
+    tab === "changes"
+      ? selectedFileId
+      : tab === "activity"
+        ? selectedEventId ?? selectedTestId
+        : tab === "trace"
+          ? selectedEventId
+          : null;
   const selectedAnnotations = state.annotations.filter(
     (annotation) => annotation.attemptId === attempt.id && annotation.evidenceId === selectedEvidenceId,
   );
@@ -129,6 +140,13 @@ function ReviewCockpit({
     };
   }, [attempt, comparisonAttempt, evaluation, pack]);
 
+  useEffect(() => {
+    if (!selectedEvidenceId) return;
+    document
+      .getElementById(`evidence-${selectedEvidenceId}`)
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [selectedEvidenceId, tab]);
+
   function selectEvidence(ref: EvidenceRef, findingId?: string) {
     if (ref.scope === "event") {
       dispatch({ tab: "activity", eventId: ref.id, fileId: null, findingId: findingId ?? null }, "push");
@@ -143,9 +161,6 @@ function ReviewCockpit({
     params.set("test", ref.id);
     if (findingId) params.set("finding", findingId);
     router.push(`${pathname}?${params.toString()}#evidence-${encodeURIComponent(ref.id)}`, { scroll: false });
-    window.setTimeout(() => {
-      document.getElementById(`evidence-${ref.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 0);
   }
 
   function saveAnnotation() {
@@ -252,14 +267,12 @@ function ReviewCockpit({
         <section aria-labelledby="evidence-workbench-heading" className="min-w-0">
           <h2 id="evidence-workbench-heading" className="sr-only">Evidence workbench</h2>
           <div className="overflow-x-auto">
-            <div className="inline-flex min-w-full gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-1.5" role="tablist" aria-label="Evidence views">
+            <nav className="inline-flex min-w-full gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-1.5" aria-label="Evidence views">
               {tabs.map(({ value, label, icon: Icon }) => (
                 <button
                   key={value}
                   type="button"
-                  role="tab"
-                  aria-selected={tab === value}
-                  aria-controls={`panel-${value}`}
+                  aria-pressed={tab === value}
                   onClick={() => dispatch({ tab: value }, "push")}
                   className={cx(
                     "inline-flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-sm font-black",
@@ -269,9 +282,9 @@ function ReviewCockpit({
                   <Icon className="size-4" aria-hidden="true" /> {label}
                 </button>
               ))}
-            </div>
+            </nav>
           </div>
-          <div id={`panel-${tab}`} role="tabpanel" className="mt-4">
+          <div className="mt-4">
             {tab === "changes" ? <ChangesPanel attempt={attempt} selection={selection} /> : null}
             {tab === "activity" ? <ActivityPanel attempt={attempt} selection={selection} selectedTestId={selectedTestId} /> : null}
             {tab === "trace" ? <TracePanel attempt={attempt} selection={selection} /> : null}
@@ -402,7 +415,7 @@ function ReviewCockpit({
           </div>
           <div className="mt-4 grid gap-4 md:grid-cols-3">
             <Card className="p-5">
-              <p className="text-xs font-black uppercase tracking-wider text-[var(--verified-ink)]">Resolved</p>
+              <p className="text-xs font-black uppercase tracking-wider text-[var(--accent)]">Only in attempt {comparison.from.number}</p>
               <p className="mt-2 text-3xl font-black">{comparison.result.resolved.length}</p>
               <ul className="mt-3 grid gap-1 text-sm text-[var(--ink-muted)]">
                 {comparison.result.resolved.map((finding) => <li key={finding.id}>{finding.title}</li>)}
@@ -410,7 +423,7 @@ function ReviewCockpit({
               </ul>
             </Card>
             <Card className="p-5">
-              <p className="text-xs font-black uppercase tracking-wider text-[var(--blocked-ink)]">Introduced</p>
+              <p className="text-xs font-black uppercase tracking-wider text-[var(--accent)]">Only in attempt {comparison.to.number}</p>
               <p className="mt-2 text-3xl font-black">{comparison.result.added.length}</p>
               <ul className="mt-3 grid gap-1 text-sm text-[var(--ink-muted)]">
                 {comparison.result.added.map((finding) => <li key={finding.id}>{finding.title}</li>)}
@@ -418,7 +431,7 @@ function ReviewCockpit({
               </ul>
             </Card>
             <Card className="p-5">
-              <p className="text-xs font-black uppercase tracking-wider text-[var(--ink-muted)]">Persisting</p>
+              <p className="text-xs font-black uppercase tracking-wider text-[var(--ink-muted)]">In both</p>
               <p className="mt-2 text-3xl font-black">{comparison.result.shared.length}</p>
               <p className="mt-3 text-sm text-[var(--ink-muted)]">
                 Tests passed delta: {comparison.result.passedTestDelta >= 0 ? "+" : ""}{comparison.result.passedTestDelta} · File count delta: {comparison.result.fileDelta >= 0 ? "+" : ""}{comparison.result.fileDelta}
@@ -433,7 +446,7 @@ function ReviewCockpit({
           <Sparkles className="size-5 text-[var(--accent)]" aria-hidden="true" />
         </div>
         <div>
-          <p className="font-black">Mobile review boundary</p>
+          <p className="font-black">Review boundary</p>
           <p className="mt-1 text-sm leading-6 text-[var(--ink-muted)]">
             Triage, evidence browsing, integrity checks, and annotations work here. Approval and other consequential decision authoring belong to the Oversight workspace.
           </p>

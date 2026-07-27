@@ -111,19 +111,58 @@ export function ChangesPanel({
                     line.kind === "deletion" && "bg-[#442520]",
                     line.kind === "hunk" && "bg-[#243b50] text-[#b9d9ff]",
                     line.kind === "meta" && "text-[#9fb3ad]",
+                    selection.hunkId === `${selectedFile.id}:${line.id}` && "ring-2 ring-inset ring-[#8abfff]",
                   )}
                 >
                   <td className="w-12 select-none border-r border-white/10 px-2 text-right text-[#80918d]">{line.oldLine ?? ""}</td>
                   <td className="w-12 select-none border-r border-white/10 px-2 text-right text-[#80918d]">{line.newLine ?? ""}</td>
-                  <td className="whitespace-pre px-3">{line.content || " "}</td>
+                  <td className="whitespace-pre px-3">
+                    {line.kind === "hunk" ? (
+                      <button
+                        type="button"
+                        className="min-h-8 w-full text-left hover:text-white"
+                        aria-pressed={selection.hunkId === `${selectedFile.id}:${line.id}`}
+                        onClick={() =>
+                          dispatch(
+                            {
+                              tab: "changes",
+                              fileId: selectedFile.id,
+                              hunkId: `${selectedFile.id}:${line.id}`,
+                              eventId: null,
+                            },
+                            "push",
+                          )
+                        }
+                      >
+                        {line.content}
+                      </button>
+                    ) : line.content || " "}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
         <div className="border-t border-[var(--border)] p-4 text-xs leading-5 text-[var(--ink-muted)]">
-          Linked recorder events: {selectedFile.relatedEventIds.length ? selectedFile.relatedEventIds.join(", ") : "none recorded"}.
-          Line numbers are parsed from the stored unified diff.
+          <p>Line numbers are parsed from the stored unified diff.</p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="font-black">Linked recorder events:</span>
+            {selectedFile.relatedEventIds.length ? selectedFile.relatedEventIds.map((eventId) => (
+              <button
+                key={eventId}
+                type="button"
+                onClick={() =>
+                  dispatch(
+                    { tab: "activity", eventId, fileId: null, hunkId: null },
+                    "push",
+                  )
+                }
+                className="inline-flex min-h-9 items-center rounded-lg border border-[var(--border)] bg-white px-2.5 font-mono text-[0.68rem] font-bold text-[var(--interactive)] hover:border-[var(--interactive)]"
+              >
+                {eventId}
+              </button>
+            )) : <span>none recorded</span>}
+          </div>
         </div>
       </Card>
     </div>
@@ -308,7 +347,8 @@ export function IntegrityPanel({ attempt, expectedRoot }: { attempt: RunAttempt;
     };
   }, [attempt, expectedRoot]);
 
-  const verified = manifest?.root === expectedRoot;
+  const hasExpectedRoot = expectedRoot.length > 0;
+  const verified = hasExpectedRoot && manifest?.root === expectedRoot;
 
   return (
     <div className="grid gap-4">
@@ -323,6 +363,10 @@ export function IntegrityPanel({ attempt, expectedRoot }: { attempt: RunAttempt;
           </div>
           {failure ? (
             <span className="rounded-full bg-[var(--blocked-fill)] px-3 py-1.5 text-sm font-black text-[var(--blocked-ink)]">Unavailable</span>
+          ) : !hasExpectedRoot ? (
+            <span className="rounded-full bg-[var(--surface-muted)] px-3 py-1.5 text-sm font-black text-[var(--ink-muted)]">
+              No pinned root
+            </span>
           ) : manifest ? (
             <span className={cx("inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-black", verified ? "bg-[var(--verified-fill)] text-[var(--verified-ink)]" : "bg-[var(--blocked-fill)] text-[var(--blocked-ink)]")}>
               {verified ? <ShieldCheck className="size-4" aria-hidden="true" /> : <Fingerprint className="size-4" aria-hidden="true" />}
@@ -336,7 +380,7 @@ export function IntegrityPanel({ attempt, expectedRoot }: { attempt: RunAttempt;
         <dl className="mt-5 grid gap-4 text-sm">
           <div>
             <dt className="font-black text-[var(--ink-muted)]">Expected root</dt>
-            <dd className="mt-1 break-all rounded-lg bg-[var(--surface-muted)] p-3 font-mono text-xs">{expectedRoot || "No expected root registered"}</dd>
+            <dd className="mt-1 break-all rounded-lg bg-[var(--surface-muted)] p-3 font-mono text-xs">{hasExpectedRoot ? expectedRoot : "No expected root registered"}</dd>
           </div>
           <div>
             <dt className="font-black text-[var(--ink-muted)]">Computed root</dt>
@@ -368,7 +412,9 @@ export function IntegrityPanel({ attempt, expectedRoot }: { attempt: RunAttempt;
 
       <div className="flex items-start gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-4 text-sm leading-6 text-[var(--ink-muted)]">
         <CheckCircle2 className="mt-1 size-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-        A matching root supports integrity of this recorded sequence. It does not establish that unrecorded actions did not occur.
+        {hasExpectedRoot
+          ? "A matching root supports integrity of this recorded sequence. It does not establish that unrecorded actions did not occur."
+          : "The chain can still be computed, but no expected root is registered for comparison."}
       </div>
     </div>
   );
