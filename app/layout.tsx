@@ -7,7 +7,7 @@ export const metadata: Metadata = {
     template: "%s · SafeRoom",
   },
   description:
-    "See what your coding agents actually did. Review recorded evidence, policy findings, attempts, and decisions in one place.",
+    "SafeRoom is an interactive agent evidence and review product demonstration built around recorded scenarios.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
