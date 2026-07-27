@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
-import { Placeholder } from "@/components/placeholder";
-import { runs } from "@/lib/seed";
+import { RunReview } from "@/components/run/run-review";
+import { evaluateAttempt } from "@/lib/policy";
+import { EVIDENCE_ROOTS, getAttempt, getPolicyPack, getRun, runs } from "@/lib/seed";
 
 export function generateStaticParams() {
   return runs.flatMap((run) =>
@@ -13,9 +14,19 @@ export default async function RunAttemptPage({
 }: {
   params: Promise<{ id: string; attempt: string }>;
 }) {
-  const { id, attempt } = await params;
-  const run = runs.find((candidate) => candidate.id === id);
-  const selected = run?.attempts.find((candidate) => candidate.number === Number(attempt));
-  if (!run || !selected) notFound();
-  return <Placeholder title={run.task} description={`Recorded attempt ${selected.number} of ${run.attempts.length}.`} />;
+  const { id, attempt: attemptParam } = await params;
+  const run = getRun(id);
+  const attemptNumber = Number(attemptParam);
+  const attempt = run && Number.isInteger(attemptNumber) ? getAttempt(run, attemptNumber) : undefined;
+  if (!run || !attempt) notFound();
+
+  const evaluation = evaluateAttempt(attempt, getPolicyPack(run.policyPackId, run.policyVersion));
+  return (
+    <RunReview
+      run={run}
+      attempt={attempt}
+      evaluation={evaluation}
+      expectedRoot={EVIDENCE_ROOTS[attempt.id] ?? ""}
+    />
+  );
 }
