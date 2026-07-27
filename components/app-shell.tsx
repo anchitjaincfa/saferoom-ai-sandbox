@@ -30,18 +30,19 @@ function NavLink({
   groupRoot?: string;
 }) {
   const pathname = usePathname();
-  const active = pathname === href || pathname.startsWith(`${href}/`) || (groupRoot ? pathname.startsWith(groupRoot) : false);
+  const directActive = pathname === href || pathname.startsWith(`${href}/`);
+  const active = directActive || (groupRoot ? pathname.startsWith(groupRoot) : false);
   return (
     <Link
       href={href}
       className={cx(
-        "flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-bold transition",
+        "focus-ring-dark flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-bold transition",
         active
-          ? "focus-ring-light bg-[#e7f3ee] text-[var(--ink)]"
-          : "focus-ring-dark text-[#bad0c8] hover:bg-white/8 hover:text-white",
+          ? "bg-[#e7f3ee] text-[var(--ink)]"
+          : "text-[#bad0c8] hover:bg-white/8 hover:text-white",
         compact && "justify-center px-2",
       )}
-      aria-current={active ? "page" : undefined}
+      aria-current={(compact ? active : !groupRoot && directActive) ? "page" : undefined}
       aria-label={compact ? label : undefined}
     >
       <Icon className="size-4.5" aria-hidden="true" />
