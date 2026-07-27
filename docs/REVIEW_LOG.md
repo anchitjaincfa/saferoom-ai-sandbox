@@ -19,7 +19,7 @@ Reviewer gate: **Fail, corrections applied; re-review pending.**
 | --- | --- | --- |
 | Blocker | Bot-generated lockfile commits did not trigger CI. | Fixed: bootstrap workflow now dispatches CI after the lockfile commit. |
 | Blocker | Latest lockfile had not been validated by `npm ci`. | Fixed by CI dispatch in the bootstrap workflow; current HEAD must be green before contract work. |
-| High | Transitive security overrides were called inert. | Rejected with evidence: the regenerated lock resolves Next PostCSS to 8.5.23 and Sharp to 0.35.3, replacing versions named in the July 2026 audit advisories. Audit remains informational and visible. |
+| High | Transitive security overrides were called inert. | Reopened after contract review showed the nested PostCSS override was not applied. Fixed with a global PostCSS 8.5.23 override; Sharp remains 0.35.3. The lockfile and audit must prove the result before branch freeze. |
 | High | Scaffold test asserted its own literal. | Fixed: test now imports and verifies the real health route. |
 | High | Reviewer requested nonce-based CSP. | Rejected for this static Next.js demo: App Router flight data requires inline bootstrap scripts unless all pages become dynamic. `/trust` will disclose the pragmatic demo CSP; `dangerouslySetInnerHTML` remains forbidden. |
 | Medium | HSTS preload/includeSubDomains overclaimed control on a Vercel subdomain. | Fixed: demo uses a one-day max-age without preload/subdomain assertions. |
