@@ -1,5 +1,15 @@
-import { Placeholder } from "@/components/placeholder";
+import { KitchenSink } from "@/components/control/kitchen-sink";
+import { SectionHeading } from "@/components/ui";
 
 export default function KitchenSinkPage() {
-  return <Placeholder title="Component states" description="Unlinked accessibility and state reference for product verification." />;
+  return (
+    <main id="main-content" className="workspace-page">
+      <SectionHeading
+        eyebrow="Quality assurance"
+        title="Component states"
+        description="An unlinked, accessible reference for verdicts, severity, actions, forms, messages, loading, empty, and compact evidence states."
+      />
+      <KitchenSink />
+    </main>
+  );
 }
