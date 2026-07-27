@@ -11,10 +11,10 @@ describe("policy evaluator", () => {
     const sequence = evaluation.findings.find((finding) => finding.ruleId === "SR-101");
 
     expect(evaluation.verdict).toBe("blocked");
-    expect(sequence?.evidenceIds).toEqual([
-      "checkout-guard-a1:e1",
-      "checkout-guard-a1:e2",
-      "checkout-guard-a1:e3",
+    expect(sequence?.evidenceRefs).toEqual([
+      { scope: "event", id: "checkout-guard-a1:e1" },
+      { scope: "event", id: "checkout-guard-a1:e2" },
+      { scope: "event", id: "checkout-guard-a1:e3" },
     ]);
   });
 
@@ -35,5 +35,16 @@ describe("policy evaluator", () => {
     const evaluation = await evaluateAttempt(attempt, getPolicyPack("balanced", 3));
     expect(evaluation.verdict).toBe("verified");
     expect(evaluation.findings).toHaveLength(0);
+  });
+
+  it("rejects empty policy rules", () => {
+    const attempt = getRun("ui-success")!.attempts[0];
+    const pack = getPolicyPack("balanced", 3);
+    expect(() =>
+      evaluateAttempt(attempt, {
+        ...pack,
+        rules: [{ ...pack.rules[0], id: "EMPTY", predicates: [] }],
+      }),
+    ).toThrow("must include a predicate");
   });
 });

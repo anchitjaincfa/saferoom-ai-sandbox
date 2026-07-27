@@ -57,13 +57,25 @@ export interface EvidenceEvent {
   metadata?: Record<string, string | number | boolean>;
 }
 
-export interface TraceEdge {
+interface TraceEdgeBase {
   id: string;
   from: string;
   to: string;
-  kind: "invoked" | "produced_input_for" | "same_operation" | "sequence_match" | "analyst_annotation";
-  basis: "protocol_span" | "value_fingerprint" | "adapter_observation" | "policy_evaluation" | "human";
   rationale: string;
+}
+
+export type TraceEdge =
+  | (TraceEdgeBase & { kind: "invoked" | "same_operation"; basis: "protocol_span" })
+  | (TraceEdgeBase & { kind: "produced_input_for"; basis: "value_fingerprint" })
+  | (TraceEdgeBase & {
+      kind: "sequence_match";
+      basis: "adapter_observation" | "policy_evaluation";
+    })
+  | (TraceEdgeBase & { kind: "analyst_annotation"; basis: "human" });
+
+export interface EvidenceRef {
+  scope: "event" | "file" | "test";
+  id: string;
 }
 
 export interface FileChange {
@@ -137,7 +149,7 @@ export interface RuleEvaluation {
   ruleId: string;
   ruleVersion: number;
   matched: boolean;
-  evidenceIds: string[];
+  evidenceRefs: EvidenceRef[];
   explanation: string;
 }
 
@@ -149,8 +161,8 @@ export interface Finding {
   severity: Severity;
   ruleId: string;
   ruleVersion: number;
-  evidenceIds: string[];
-  primaryEvidenceRef: string;
+  evidenceRefs: EvidenceRef[];
+  primaryEvidenceRef: EvidenceRef;
 }
 
 export interface EvaluationRecord {
@@ -206,7 +218,6 @@ export interface Run {
   policyPackId: string;
   policyVersion: number;
   attempts: RunAttempt[];
-  decisionIds: string[];
 }
 
 export interface IntegrityEntry {

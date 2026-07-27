@@ -11,7 +11,7 @@ function normalize(value: unknown): unknown {
     return Object.fromEntries(
       Object.entries(value)
         .filter(([, child]) => child !== undefined)
-        .sort(([left], [right]) => left.localeCompare(right))
+        .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
         .map(([key, child]) => [key, normalize(child)]),
     );
   }
@@ -33,7 +33,7 @@ export async function hashText(value: string): Promise<string> {
 
 export async function buildManifest(
   events: EvidenceEvent[],
-  expectedRoot?: string,
+  expectedRoot: string,
 ): Promise<EvidenceManifest> {
   const entries: IntegrityEntry[] = [];
   let previousHash = "0".repeat(64);
@@ -47,7 +47,7 @@ export async function buildManifest(
   return {
     algorithm: "SHA-256",
     eventCount: events.length,
-    expectedRoot: expectedRoot ?? previousHash,
+    expectedRoot,
     root: previousHash,
     entries,
   };
@@ -57,10 +57,11 @@ export async function firstBrokenIndex(
   original: EvidenceEvent[],
   tampered: EvidenceEvent[],
 ): Promise<number | null> {
-  const originalManifest = await buildManifest(original);
-  const tamperedManifest = await buildManifest(tampered);
-  const index = originalManifest.entries.findIndex(
-    (entry, entryIndex) => entry.hash !== tamperedManifest.entries[entryIndex]?.hash,
-  );
-  return index < 0 ? null : index;
+  const originalManifest = await buildManifest(original, "comparison");
+  const tamperedManifest = await buildManifest(tampered, "comparison");
+  const length = Math.max(originalManifest.entries.length, tamperedManifest.entries.length);
+  for (let index = 0; index < length; index += 1) {
+    if (originalManifest.entries[index]?.hash !== tamperedManifest.entries[index]?.hash) return index;
+  }
+  return originalManifest.root === tamperedManifest.root ? null : Math.min(original.length, tampered.length);
 }

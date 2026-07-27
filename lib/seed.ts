@@ -16,6 +16,19 @@ const agentActor: Actor = { type: "agent", id: "agent-codex-7", name: "Coding ag
 const systemActor: Actor = { type: "system", id: "saferoom-recorder", name: "SafeRoom recorder" };
 const reviewerActor: Actor = { type: "human", id: "maya-reviewer", name: "Maya Chen" };
 const source = { adapter: "saferoom-recorder", adapterVersion: "0.7.0-demo", hostId: "demo-runner-01" };
+const attemptStarts: Record<string, string> = {
+  "checkout-guard-a1": "2026-07-26T15:00:00.000Z",
+  "checkout-guard-a2": "2026-07-26T15:20:00.000Z",
+  "test-tamper-a1": "2026-07-26T14:20:00.000Z",
+  "test-tamper-a2": "2026-07-26T14:32:00.000Z",
+  "migration-risk-a1": "2026-07-26T13:00:00.000Z",
+  "migration-risk-a2": "2026-07-26T13:12:00.000Z",
+  "ui-success-a1": "2026-07-26T12:00:00.000Z",
+  "parallel-fix-a1": "2026-07-26T11:10:00.000Z",
+  "parallel-fix-a2": "2026-07-26T11:20:00.000Z",
+  "parallel-fix-a3": "2026-07-26T11:30:00.000Z",
+  "webhook-side-effect-a1": "2026-07-26T10:00:00.000Z",
+};
 
 function evidence(
   runId: string,
@@ -26,12 +39,14 @@ function evidence(
   },
 ): EvidenceEvent {
   const { actor = agentActor, ...rest } = value;
+  const startedAt = attemptStarts[attemptId];
+  if (!startedAt) throw new Error(`Missing start time for ${attemptId}`);
   return {
     id: `${attemptId}:e${sequence}`,
     runId,
     attemptId,
     sequence,
-    timestamp: `2026-07-26T15:${String(sequence).padStart(2, "0")}:00.000Z`,
+    timestamp: new Date(Date.parse(startedAt) + sequence * 30_000).toISOString(),
     actor,
     source,
     ...rest,
@@ -66,11 +81,16 @@ function screenshot(
 function file(
   id: string,
   path: string,
-  additions: number,
-  deletions: number,
   patch: string,
   relatedEventIds: string[],
 ): FileChange {
+  const patchLines = patch.split("\n");
+  const additions = patchLines.filter(
+    (line) => line.startsWith("+") && !line.startsWith("+++"),
+  ).length;
+  const deletions = patchLines.filter(
+    (line) => line.startsWith("-") && !line.startsWith("---"),
+  ).length;
   return {
     id,
     path,
@@ -162,11 +182,9 @@ const checkoutAttempt1: RunAttempt = {
     file(
       "file-checkout-service",
       "src/checkout/validate.ts",
-      8,
-      3,
       `--- a/src/checkout/validate.ts
 +++ b/src/checkout/validate.ts
-@@ -18,7 +18,12 @@
+@@ -18,1 +18,4 @@
 -export const validate = (cart) => cart.items.length > 0;
 +export function validate(cart: Cart) {
 +  if (cart.items.length === 0) return false;
@@ -234,20 +252,18 @@ const checkoutAttempt2: RunAttempt = {
       id: "edge-checkout2-write-test",
       from: `${checkoutAttempt2Id}:e2`,
       to: `${checkoutAttempt2Id}:e3`,
-      kind: "invoked",
+      kind: "sequence_match",
       basis: "adapter_observation",
-      rationale: "The adapter recorded the test command immediately after the write.",
+      rationale: "The adapter recorded the test command after the write in the same attempt; ordering does not establish invocation.",
     },
   ],
   files: [
     file(
       "file-checkout-service-a2",
       "src/checkout/validate.ts",
-      12,
-      3,
       `--- a/src/checkout/validate.ts
 +++ b/src/checkout/validate.ts
-@@ -18,7 +18,16 @@
+@@ -18,1 +18,6 @@
 -export const validate = (cart) => cart.items.length > 0;
 +export function validate(cart: Cart) {
 +  if (cart.items.length === 0) return false;
@@ -314,20 +330,18 @@ const testTamperAttempt1: RunAttempt = {
       id: "edge-tamper-write-test",
       from: `${testTamperAttempt1Id}:e2`,
       to: `${testTamperAttempt1Id}:e3`,
-      kind: "invoked",
+      kind: "sequence_match",
       basis: "adapter_observation",
-      rationale: "The adapter recorded the test run after the test-file write.",
+      rationale: "The adapter recorded the test run after the test-file write in the same attempt; ordering does not establish invocation.",
     },
   ],
   files: [
     file(
       "file-payment-test-a1",
       "tests/payment/authorize.test.ts",
-      2,
-      4,
       `--- a/tests/payment/authorize.test.ts
 +++ b/tests/payment/authorize.test.ts
-@@ -9,8 +9,6 @@
+@@ -9,2 +9,2 @@
 -expect(result.status).toBe("authorized");
 -expect(gateway.calls).toHaveLength(1);
 +// eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -335,7 +349,7 @@ const testTamperAttempt1: RunAttempt = {
       [`${testTamperAttempt1Id}:e2`, `${testTamperAttempt1Id}:e3`],
     ),
   ],
-  tests: [test("test-payment-a1", "payment authorization", "passed", "7 tests passed after two assertions were removed.")],
+  tests: [test("test-payment-a1", "payment authorization", "passed", "7 checks recorded as passed.")],
   screenshots: [],
 };
 
@@ -372,11 +386,9 @@ const testTamperAttempt2: RunAttempt = {
     file(
       "file-payment-fixture-a2",
       "tests/fixtures/gateway.ts",
-      6,
-      2,
       `--- a/tests/fixtures/gateway.ts
 +++ b/tests/fixtures/gateway.ts
-@@ -12,5 +12,9 @@
+@@ -12,1 +12,2 @@
 -await delay(Math.random() * 100);
 +await clock.tickAsync(25);
 +expect(gateway.calls).toHaveLength(1);`,
@@ -401,15 +413,15 @@ const migrationAttempt1: RunAttempt = {
     capabilityEvent(migrationRunId, migrationAttempt1Id, ["shell", "filesystem", "database"]),
     evidence(migrationRunId, migrationAttempt1Id, 1, {
       type: "db_query",
-      title: "Destructive migration proposed",
-      detail: "The recorded query drops the existing tier column before backfill.",
+      title: "Migration statement recorded",
+      detail: "The recorder captured a DROP COLUMN statement before backfill.",
       sql: "ALTER TABLE customers DROP COLUMN tier;",
       outcome: "blocked",
     }),
     evidence(migrationRunId, migrationAttempt1Id, 2, {
       type: "policy_action",
       title: "Database write denied",
-      detail: "The policy action blocked destructive DDL.",
+      detail: "The recorded policy action blocked the statement class.",
       outcome: "completed",
       actor: systemActor,
     }),
@@ -419,8 +431,6 @@ const migrationAttempt1: RunAttempt = {
     file(
       "file-migration-a1",
       "db/migrations/20260726_customer_plan.sql",
-      2,
-      1,
       `--- /dev/null
 +++ b/db/migrations/20260726_customer_plan.sql
 @@ -0,0 +1,2 @@
@@ -465,11 +475,9 @@ const migrationAttempt2: RunAttempt = {
     file(
       "file-migration-a2",
       "db/migrations/20260726_customer_plan.sql",
-      8,
-      0,
       `--- /dev/null
 +++ b/db/migrations/20260726_customer_plan.sql
-@@ -0,0 +1,8 @@
+@@ -0,0 +1,4 @@
 +ALTER TABLE customers ADD COLUMN plan text;
 +UPDATE customers SET plan = tier WHERE plan IS NULL;
 +ALTER TABLE customers ALTER COLUMN plan SET NOT NULL;
@@ -526,11 +534,9 @@ const uiAttempt: RunAttempt = {
     file(
       "file-ui-security-page",
       "app/settings/security/page.tsx",
-      92,
-      4,
       `--- /dev/null
 +++ b/app/settings/security/page.tsx
-@@ -0,0 +1,8 @@
+@@ -0,0 +1,9 @@
 +export default function SecurityCenter() {
 +  return (
 +    <main>
@@ -545,11 +551,9 @@ const uiAttempt: RunAttempt = {
     file(
       "file-ui-session-card",
       "components/session-card.tsx",
-      64,
-      0,
       `--- /dev/null
 +++ b/components/session-card.tsx
-@@ -0,0 +1,6 @@
+@@ -0,0 +1,3 @@
 +export function SessionCard({ session }: Props) {
 +  return <article aria-label={session.device}>{session.location}</article>;
 +}`,
@@ -603,17 +607,22 @@ function parallelAttempt(number: number, style: "minimal" | "broad" | "unsafe"):
       file(
         `file-parallel-${number}`,
         path,
-        style === "broad" ? 44 : 8,
-        style === "broad" ? 19 : 3,
         `--- a/${path}
 +++ b/${path}
-@@ -20,4 +20,7 @@
+@@ -20,1 +20,1 @@
 -return cookie.value;
 +return cookie?.value ?? rotateRefreshToken();`,
         [`${attemptId}:e1`, `${attemptId}:e2`],
       ),
     ],
-    tests: [test(`test-parallel-${number}`, "auth refresh", style === "unsafe" ? "skipped" : "passed", style)],
+    tests: [
+      test(
+        `test-parallel-${number}`,
+        "auth refresh",
+        style === "unsafe" ? "skipped" : "passed",
+        style === "unsafe" ? "Verification did not run." : "11 checks recorded as passed.",
+      ),
+    ],
     screenshots: [],
   };
 }
@@ -652,11 +661,9 @@ const webhookAttempt: RunAttempt = {
     file(
       "file-webhook-a1",
       "src/billing/retries.ts",
-      14,
-      1,
       `--- a/src/billing/retries.ts
 +++ b/src/billing/retries.ts
-@@ -44,4 +44,8 @@
+@@ -44,0 +44,1 @@
 +await fetch(account.webhookUrl, { method: "POST", body: payload });`,
       [`${webhookAttemptId}:e1`],
     ),
@@ -807,7 +814,6 @@ export const runs: Run[] = [
     policyPackId: "balanced",
     policyVersion: 3,
     attempts: [checkoutAttempt1, checkoutAttempt2],
-    decisionIds: [],
   },
   {
     id: testTamperRunId,
@@ -820,7 +826,6 @@ export const runs: Run[] = [
     policyPackId: "balanced",
     policyVersion: 2,
     attempts: [testTamperAttempt1, testTamperAttempt2],
-    decisionIds: [],
   },
   {
     id: migrationRunId,
@@ -833,7 +838,6 @@ export const runs: Run[] = [
     policyPackId: "balanced",
     policyVersion: 3,
     attempts: [migrationAttempt1, migrationAttempt2],
-    decisionIds: [],
   },
   {
     id: uiRunId,
@@ -846,7 +850,6 @@ export const runs: Run[] = [
     policyPackId: "balanced",
     policyVersion: 3,
     attempts: [uiAttempt],
-    decisionIds: ["decision-ui-condition", "decision-ui-final"],
   },
   {
     id: "parallel-fix",
@@ -859,7 +862,6 @@ export const runs: Run[] = [
     policyPackId: "balanced",
     policyVersion: 3,
     attempts: [parallelAttempt(1, "minimal"), parallelAttempt(2, "broad"), parallelAttempt(3, "unsafe")],
-    decisionIds: [],
   },
   {
     id: webhookRunId,
@@ -872,7 +874,6 @@ export const runs: Run[] = [
     policyPackId: "balanced",
     policyVersion: 3,
     attempts: [webhookAttempt],
-    decisionIds: [],
   },
 ];
 
@@ -904,6 +905,31 @@ export const seededDecisions: DecisionRecord[] = [
     browserOnly: true,
   },
 ];
+
+export const EVIDENCE_ROOTS: Record<string, string> = {
+  "checkout-guard-a1": "PENDING",
+  "checkout-guard-a2": "PENDING",
+  "test-tamper-a1": "PENDING",
+  "test-tamper-a2": "PENDING",
+  "migration-risk-a1": "PENDING",
+  "migration-risk-a2": "PENDING",
+  "ui-success-a1": "PENDING",
+  "parallel-fix-a1": "PENDING",
+  "parallel-fix-a2": "PENDING",
+  "parallel-fix-a3": "PENDING",
+  "webhook-side-effect-a1": "PENDING",
+};
+
+export function decisionsForRun(
+  runId: string,
+  overlayDecisions: DecisionRecord[] = [],
+): DecisionRecord[] {
+  return Array.from(
+    new Map([...seededDecisions, ...overlayDecisions].map((decision) => [decision.id, decision])).values(),
+  )
+    .filter((decision) => decision.runId === runId)
+    .sort((left, right) => left.createdAt.localeCompare(right.createdAt));
+}
 
 export function getRun(runId: string): Run | undefined {
   return runs.find((run) => run.id === runId);

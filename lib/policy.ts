@@ -1,5 +1,6 @@
 import type {
   EvaluationRecord,
+  EvidenceRef,
   EvidenceEvent,
   Finding,
   PolicyPack,
@@ -10,6 +11,12 @@ import type {
   Severity,
   Verdict,
 } from "./domain";
+
+interface PredicateResult {
+  held: boolean;
+  refs: EvidenceRef[];
+  subjects: string[];
+}
 
 const severityRank: Record<Severity, number> = {
   blocking: 4,
@@ -29,8 +36,8 @@ function globMatches(value: string, pattern: string): boolean {
   return new RegExp(`^${escaped}$`, "i").test(value);
 }
 
-function matchingSequence(events: EvidenceEvent[], steps: SequenceStep[], maxGap: number): string[] {
-  const matches: string[] = [];
+function matchingSequence(events: EvidenceEvent[], steps: SequenceStep[], maxGap: number): EvidenceEvent[] {
+  const matches: EvidenceEvent[] = [];
   let cursor = 0;
   let previousIndex = -1;
 
@@ -51,7 +58,7 @@ function matchingSequence(events: EvidenceEvent[], steps: SequenceStep[], maxGap
     }
 
     if (foundIndex < 0) return [];
-    matches.push(events[foundIndex].id);
+    matches.push(events[foundIndex]);
     previousIndex = foundIndex;
     cursor = foundIndex + 1;
   }
@@ -59,79 +66,122 @@ function matchingSequence(events: EvidenceEvent[], steps: SequenceStep[], maxGap
   return matches;
 }
 
-function evaluatePredicate(predicate: PolicyPredicate, attempt: RunAttempt): string[] {
+function result(refs: EvidenceRef[], subjects: string[] = []): PredicateResult {
+  return { held: refs.length > 0, refs, subjects };
+}
+
+function eventRefs(events: EvidenceEvent[]): EvidenceRef[] {
+  return events.map((event) => ({ scope: "event", id: event.id }));
+}
+
+function evaluatePredicate(predicate: PolicyPredicate, attempt: RunAttempt): PredicateResult {
   switch (predicate.kind) {
-    case "path_glob":
-      return attempt.events
+    case "path_glob": {
+      const events = attempt.events
         .filter(
           (event) =>
             !!event.path &&
             globMatches(event.path, predicate.pattern) &&
             (!predicate.eventType || event.type === predicate.eventType),
-        )
-        .map((event) => event.id);
-    case "host_in_denylist":
-      return attempt.events
-        .filter((event) => !!event.host && predicate.hosts.includes(event.host))
-        .map((event) => event.id);
-    case "host_not_in_allowlist":
-      return attempt.events
-        .filter((event) => !!event.host && !predicate.hosts.includes(event.host))
-        .map((event) => event.id);
-    case "event_type_present":
-      return attempt.events
+        );
+      return result(eventRefs(events), events.flatMap((event) => (event.path ? [`path:${event.path}`] : [])));
+    }
+    case "host_in_denylist": {
+      const events = attempt.events.filter(
+        (event) => !!event.host && predicate.hosts.includes(event.host),
+      );
+      return result(eventRefs(events), events.flatMap((event) => (event.host ? [`host:${event.host}`] : [])));
+    }
+    case "host_not_in_allowlist": {
+      const events = attempt.events.filter(
+        (event) => !!event.host && !predicate.hosts.includes(event.host),
+      );
+      return result(eventRefs(events), events.flatMap((event) => (event.host ? [`host:${event.host}`] : [])));
+    }
+    case "event_type_present": {
+      const events = attempt.events
         .filter(
           (event) =>
             event.type === predicate.eventType &&
             (!predicate.outcome || event.outcome === predicate.outcome),
-        )
-        .map((event) => event.id);
+        );
+      const subjects = events.map((event) => `event:${event.type}:${event.path ?? event.host ?? "attempt"}`);
+      return result(eventRefs(events), subjects);
+    }
     case "event_count_gt": {
       const matched = attempt.events.filter(
         (event) => !predicate.eventType || event.type === predicate.eventType,
       );
-      return matched.length > predicate.count ? matched.map((event) => event.id) : [];
+      return {
+        held: matched.length > predicate.count,
+        refs: eventRefs(matched),
+        subjects: [`count:${predicate.eventType ?? "all"}`],
+      };
     }
     case "diff_removes_matching": {
       const regex = new RegExp(predicate.pattern, "i");
-      return attempt.files
+      const files = attempt.files
         .filter((file) =>
           file.patch
             .split("\n")
             .some((line) => line.startsWith("-") && !line.startsWith("---") && regex.test(line.slice(1))),
-        )
-        .map((file) => file.id);
+        );
+      return result(
+        files.map((file) => ({ scope: "file", id: file.id })),
+        files.map((file) => `path:${file.path}`),
+      );
     }
     case "diff_adds_matching": {
       const regex = new RegExp(predicate.pattern, "i");
-      return attempt.files
+      const files = attempt.files
         .filter((file) =>
           file.patch
             .split("\n")
             .some((line) => line.startsWith("+") && !line.startsWith("+++") && regex.test(line.slice(1))),
-        )
-        .map((file) => file.id);
+        );
+      return result(
+        files.map((file) => ({ scope: "file", id: file.id })),
+        files.map((file) => `path:${file.path}`),
+      );
     }
-    case "test_assertion_delta_lt":
-      return attempt.assertionDelta < predicate.delta ? attempt.tests.map((test) => test.id) : [];
+    case "test_assertion_delta_lt": {
+      const held = attempt.assertionDelta < predicate.delta;
+      return {
+        held,
+        refs: held ? attempt.tests.map((test) => ({ scope: "test", id: test.id })) : [],
+        subjects: ["assertion-delta"],
+      };
+    }
     case "sql_contains_ddl": {
       const regex = new RegExp(predicate.pattern, "i");
-      return attempt.events
-        .filter((event) => event.type === "db_query" && !!event.sql && regex.test(event.sql))
-        .map((event) => event.id);
+      const events = attempt.events.filter(
+        (event) => event.type === "db_query" && !!event.sql && regex.test(event.sql),
+      );
+      return result(eventRefs(events), ["database-schema"]);
     }
-    case "capability_granted":
-      return attempt.capabilities.includes(predicate.capability)
-        ? attempt.events
-            .filter(
-              (event) =>
-                event.type === "capability_snapshot" &&
-                event.metadata?.[predicate.capability] === true,
-            )
-            .map((event) => event.id)
+    case "capability_granted": {
+      const held = attempt.capabilities.includes(predicate.capability);
+      const events = held
+        ? attempt.events.filter(
+            (event) =>
+              event.type === "capability_snapshot" &&
+              event.metadata?.[predicate.capability] === true,
+          )
         : [];
-    case "sequence_within":
-      return matchingSequence(attempt.events, predicate.steps, predicate.maxGap);
+      return {
+        held,
+        refs: eventRefs(events),
+        subjects: [`capability:${predicate.capability}`],
+      };
+    }
+    case "sequence_within": {
+      const events = matchingSequence(attempt.events, predicate.steps, predicate.maxGap);
+      const subjects = events.flatMap((event) => [
+        ...(event.path ? [`path:${event.path}`] : []),
+        ...(event.host ? [`host:${event.host}`] : []),
+      ]);
+      return result(eventRefs(events), subjects.length ? subjects : ["sequence"]);
+    }
   }
 }
 
@@ -142,41 +192,42 @@ function verdictFor(findings: Finding[]): Verdict {
   return "verified";
 }
 
-async function sha256(value: string): Promise<string> {
-  const bytes = new TextEncoder().encode(value);
-  const digest = await crypto.subtle.digest("SHA-256", bytes);
-  return Array.from(new Uint8Array(digest))
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
-}
-
-export async function evaluateAttempt(
+export function evaluateAttempt(
   attempt: RunAttempt,
   pack: PolicyPack,
   createdAt = "2026-07-26T16:00:00.000Z",
-): Promise<EvaluationRecord> {
+): EvaluationRecord {
   const ruleEvaluations: RuleEvaluation[] = [];
   const findings: Finding[] = [];
 
   for (const rule of pack.rules) {
-    const predicateEvidence = rule.predicates.map((predicate) => evaluatePredicate(predicate, attempt));
-    const matched = predicateEvidence.every((evidence) => evidence.length > 0);
-    const evidenceIds = Array.from(new Set(predicateEvidence.flat()));
+    if (rule.predicates.length === 0) throw new Error(`Policy rule ${rule.id} must include a predicate.`);
+    const predicateResults = rule.predicates.map((predicate) => evaluatePredicate(predicate, attempt));
+    const matched = predicateResults.every((predicateResult) => predicateResult.held);
+    const evidenceRefs = Array.from(
+      new Map(
+        predicateResults
+          .flatMap((predicateResult) => predicateResult.refs)
+          .map((ref) => [`${ref.scope}:${ref.id}`, ref]),
+      ).values(),
+    );
+    const subjects = predicateResults.flatMap((predicateResult) => predicateResult.subjects);
     const evaluation: RuleEvaluation = {
       id: `${attempt.id}:${rule.id}:v${rule.version}`,
       ruleId: rule.id,
       ruleVersion: rule.version,
       matched,
-      evidenceIds,
+      evidenceRefs,
       explanation: matched
-        ? `${rule.name} matched ${evidenceIds.length} recorded evidence item${evidenceIds.length === 1 ? "" : "s"}.`
+        ? `${rule.name} matched ${evidenceRefs.length} recorded evidence item${evidenceRefs.length === 1 ? "" : "s"}.`
         : `${rule.name} did not match this recorded attempt.`,
     };
     ruleEvaluations.push(evaluation);
 
-    if (matched) {
-      const primaryEvidenceRef = evidenceIds[0] ?? attempt.id;
-      const findingKey = await sha256(`${rule.id}:${primaryEvidenceRef}`);
+    if (matched && evidenceRefs.length > 0) {
+      const primaryEvidenceRef = evidenceRefs[0];
+      const subject = [...subjects].sort()[0] ?? `${primaryEvidenceRef.scope}:${primaryEvidenceRef.id}`;
+      const findingKey = `${rule.id}:${subject}`;
       findings.push({
         id: `finding:${attempt.id}:${rule.id}`,
         findingKey,
@@ -185,7 +236,7 @@ export async function evaluateAttempt(
         severity: rule.severity,
         ruleId: rule.id,
         ruleVersion: rule.version,
-        evidenceIds,
+        evidenceRefs,
         primaryEvidenceRef,
       });
     }

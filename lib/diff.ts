@@ -5,15 +5,17 @@ const hunkPattern = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
 export function parseUnifiedDiff(patch: string): ParsedDiffLine[] {
   let oldLine = 0;
   let newLine = 0;
+  let insideHunk = false;
 
   return patch.split("\n").map((content, index) => {
     const match = content.match(hunkPattern);
     if (match) {
+      insideHunk = true;
       oldLine = Number.parseInt(match[1], 10);
       newLine = Number.parseInt(match[2], 10);
       return { id: `line-${index}`, kind: "hunk", oldLine: null, newLine: null, content };
     }
-    if (content.startsWith("+++") || content.startsWith("---") || content.startsWith("diff ")) {
+    if (!insideHunk && (content.startsWith("+++") || content.startsWith("---") || content.startsWith("diff "))) {
       return { id: `line-${index}`, kind: "meta", oldLine: null, newLine: null, content };
     }
     if (content.startsWith("+")) {

@@ -14,4 +14,14 @@ describe("unified diff parser", () => {
     expect(deletions[0].oldLine).toBe(9);
     expect(additions[0].newLine).toBe(9);
   });
+
+  it("does not confuse hunk content that starts with header-like text", () => {
+    const lines = parseUnifiedDiff(`--- a/example.txt
++++ b/example.txt
+@@ -1,1 +1,1 @@
+---- divider
+++++ heading`);
+    expect(lines.at(-2)?.kind).toBe("deletion");
+    expect(lines.at(-1)?.kind).toBe("addition");
+  });
 });

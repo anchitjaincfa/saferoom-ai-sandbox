@@ -2,8 +2,8 @@ import type { DecisionRecord, EvaluationRecord, Run, RunAttempt } from "./domain
 import { diffTotals } from "./diff";
 import { verdictLabel } from "./policy";
 
-function fence(value: string): string {
-  return value.replace(/```/g, "` ` `");
+function mdInline(value: string): string {
+  return value.replace(/\r?\n/g, " ").replace(/[`|]/g, "\\$&").trim();
 }
 
 export function generateEvidenceReport(
@@ -19,7 +19,7 @@ export function generateEvidenceReport(
       : evaluation.findings
           .map(
             (finding) =>
-              `- **${finding.severity.toUpperCase()} — ${fence(finding.title)}** (${finding.ruleId} v${finding.ruleVersion})\n  ${fence(finding.detail)}`,
+              `- **${finding.severity.toUpperCase()} — ${mdInline(finding.title)}** (${finding.ruleId} v${finding.ruleVersion})\n  ${mdInline(finding.detail)}`,
           )
           .join("\n");
 
@@ -29,10 +29,10 @@ export function generateEvidenceReport(
 
 ## Run
 
-- Repository: \`${run.repository}\`
-- Branch: \`${run.branch}\`
-- Task: ${fence(run.task)}
-- Agent: ${run.agent} · ${run.model}
+- Repository: ${mdInline(run.repository)}
+- Branch: ${mdInline(run.branch)}
+- Task: ${mdInline(run.task)}
+- Agent: ${mdInline(run.agent)} · ${mdInline(run.model)}
 - Attempt: ${attempt.number} of ${run.attempts.length}
 - Verdict: **${verdictLabel[evaluation.verdict]}**
 - Policy: \`${evaluation.policyPackId}\` v${evaluation.policyVersion}
@@ -51,9 +51,9 @@ ${findings}
 
 ${
   decision
-    ? `- ${decision.kind.replaceAll("_", " ")} by ${decision.actor.name}
-- Reason: ${fence(decision.reason)}
-- Conditions: ${decision.conditions.length ? decision.conditions.map(fence).join("; ") : "None"}`
+    ? `- ${decision.kind.replaceAll("_", " ")} by ${mdInline(decision.actor.name)}
+- Reason: ${mdInline(decision.reason)}
+- Conditions: ${decision.conditions.length ? decision.conditions.map(mdInline).join("; ") : "None"}`
     : "- No browser-only demo decision has been recorded."
 }
 
@@ -61,8 +61,8 @@ ${
 
 The integrity view verifies this recorded dataset against its committed root. It does not prove that capture was complete or that the runtime was isolated.
 
-## Rollback plan
+## Recorded rollback recommendation
 
-Discard the attempt branch and restore the pre-run environment snapshot before any external handoff.
+The review artifact recommends discarding the attempt branch and restoring an independently managed pre-run snapshot before external handoff. This demo cannot perform either action.
 `;
 }
