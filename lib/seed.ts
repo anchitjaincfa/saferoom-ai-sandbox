@@ -914,9 +914,9 @@ export const EVIDENCE_ROOTS: Record<string, string> = {
   "migration-risk-a1": "b5174ed5b4260c2d38034343641f89706e702cc6a7da8c8d3e36d0b13cfca7f3",
   "migration-risk-a2": "d95426b4dc93a3aa6ca02c7c4e9e47eb63967930e3e8d38c77e3f24c58a55154",
   "ui-success-a1": "060dba7292b83dae00da7ab9f8f5a816a3ba7f8baffa32afd85647322af0474c",
-  "parallel-fix-a1": "49f8d99ed2c4d97b4bac8ed4679011dd098b2f5ff8a97ec3394d19811da0b1a4",
-  "parallel-fix-a2": "8324b6e76b4dc2adb27f2a4ee5c4af5d37d618172fb533b606d15afbbbf88361",
-  "parallel-fix-a3": "e9274c32a5cbcac8e06e11dfdc409c29b9db63fbbcadd0e5b5af4df9c9d98c19",
+  "parallel-fix-a1": "5afd1cc14e6daa37f36f09ebde39bdc326328822f5aaf4c083ee4b60ca010bd5",
+  "parallel-fix-a2": "64925411b9a00a3bbcde160de8c2d49eb8ec14e4b5b0f188fb97d82138e8fe0a",
+  "parallel-fix-a3": "77d3bbf4c91fe44f7de9ac9cbf2cab6aa6c42871faa730d7c369628143188046",
   "webhook-side-effect-a1": "a988a231bb95830e802f994b3a304b43b98a8a6e032eb3eb3e3a5a091caf5212",
 };
 
