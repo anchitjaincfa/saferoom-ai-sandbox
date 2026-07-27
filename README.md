@@ -70,7 +70,7 @@ Integrity manifests sort events by sequence, canonicalize supported values, and 
 | `/configuration/credentials` | Credential references and scopes—never values |
 | `/configuration/integrations` | Static recorder, data, and evidence capability matrix |
 | `/oversight/approvals` | Browser-only decision queue and supersession history |
-| `/oversight/audit` | Browser-derived activity and export |
+| `/oversight/audit` | Browser-derived activity chronology and origin filters |
 | `/settings` | Persona/preferences and local workspace reset |
 | `/kitchen-sink` | Unlinked component and accessibility state reference |
 | `/api/health` | Deployment commit and environment metadata |

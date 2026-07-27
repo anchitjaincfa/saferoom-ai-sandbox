@@ -9,7 +9,10 @@ import {
   ArrowRight,
   Check,
   ChevronRight,
+  Copy,
+  Download,
   FileCode2,
+  FileText,
   Fingerprint,
   GitCompareArrows,
   GitFork,
@@ -30,7 +33,8 @@ import type {
 import { addAnnotation, useDemoState } from "@/lib/demo-store";
 import { compareAttempts } from "@/lib/compare";
 import { evaluateAttempt } from "@/lib/policy";
-import { getPolicyPack } from "@/lib/seed";
+import { generateEvidenceReport } from "@/lib/report";
+import { decisionsForRun, getPolicyPack } from "@/lib/seed";
 import { ActivityPanel, ChangesPanel, IntegrityPanel, TracePanel } from "./evidence-tabs";
 import { formatDuration, formatRecordedAt, verdictSummary } from "./presentation";
 
@@ -92,6 +96,8 @@ function ReviewCockpit({
   const dispatch = useRunDispatch();
   const state = useDemoState();
   const [annotationText, setAnnotationText] = useState("");
+  const [annotationError, setAnnotationError] = useState("");
+  const [reportStatus, setReportStatus] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const tabParam = searchParams.get("tab");
   const tab: RunSelection["tab"] =
     tabParam === "activity" || tabParam === "trace" || tabParam === "integrity" ? tabParam : "changes";
@@ -125,6 +131,13 @@ function ReviewCockpit({
           : false;
   const selectedAnnotations = state.annotations.filter(
     (annotation) => annotation.attemptId === attempt.id && annotation.evidenceId === selectedEvidenceId,
+  );
+  const activeDecision = decisionsForRun(run.id, state.decisions)
+    .filter((decision) => decision.attemptId === attempt.id && !decision.supersededById)
+    .at(-1);
+  const evidenceReport = useMemo(
+    () => generateEvidenceReport(run, attempt, evaluation, activeDecision),
+    [activeDecision, attempt, evaluation, run],
   );
 
   const pack = getPolicyPack(run.policyPackId, run.policyVersion);
@@ -174,14 +187,46 @@ function ReviewCockpit({
   function saveAnnotation() {
     const text = annotationText.trim();
     if (!text || !selectedEvidenceId) return;
-    addAnnotation({
+    const saved = addAnnotation({
       id: `annotation:${attempt.id}:${selectedEvidenceId}:${Date.now()}`,
       attemptId: attempt.id,
       evidenceId: selectedEvidenceId,
       text,
       createdAt: new Date().toISOString(),
     });
+    if (!saved) {
+      setAnnotationError("This browser blocked local storage. The annotation was not saved, and your text is still here.");
+      return;
+    }
+    setAnnotationError("");
     setAnnotationText("");
+  }
+
+  async function copyEvidenceReport() {
+    try {
+      await navigator.clipboard.writeText(evidenceReport);
+      setReportStatus({ tone: "success", text: "Markdown evidence report copied." });
+    } catch {
+      setReportStatus({
+        tone: "error",
+        text: "Clipboard access was blocked. Open the report preview and copy the Markdown manually.",
+      });
+    }
+  }
+
+  function downloadEvidenceReport() {
+    try {
+      const blob = new Blob([evidenceReport], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `${run.id}-attempt-${attempt.number}-evidence.md`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setReportStatus({ tone: "success", text: "Markdown evidence report download started." });
+    } catch {
+      setReportStatus({ tone: "error", text: "This browser could not prepare the Markdown download." });
+    }
   }
 
   return (
@@ -366,9 +411,13 @@ function ReviewCockpit({
                   <span className="sr-only">Annotation text</span>
                   <textarea
                     value={annotationText}
-                    onChange={(event) => setAnnotationText(event.target.value)}
+                    onChange={(event) => {
+                      setAnnotationText(event.target.value);
+                      if (annotationError) setAnnotationError("");
+                    }}
                     rows={3}
                     placeholder="Add reviewer context…"
+                    aria-describedby={annotationError ? `annotation-error-${attempt.id}` : undefined}
                     className="w-full resize-y rounded-xl border border-[var(--border)] bg-white p-3 text-sm"
                   />
                 </label>
@@ -380,6 +429,15 @@ function ReviewCockpit({
                 >
                   Save browser-only annotation
                 </button>
+                {annotationError ? (
+                  <p
+                    id={`annotation-error-${attempt.id}`}
+                    className="mt-2 text-sm font-bold text-[var(--blocked-ink)]"
+                    role="alert"
+                  >
+                    {annotationError}
+                  </p>
+                ) : null}
                 {selectedAnnotations.length ? (
                   <ol className="mt-4 grid gap-2 border-t border-[var(--border)] pt-4">
                     {selectedAnnotations.map((annotation) => (
@@ -448,6 +506,62 @@ function ReviewCockpit({
           </div>
         </section>
       ) : null}
+
+      <section aria-labelledby="evidence-report-heading" className="mt-8">
+        <Card className="overflow-hidden">
+          <div className="grid gap-5 p-5 lg:grid-cols-[auto_1fr_auto] lg:items-center">
+            <div className="grid size-10 place-items-center rounded-xl bg-[#e7edff] text-[#214991]">
+              <FileText className="size-5" aria-hidden="true" />
+            </div>
+            <div>
+              <h2 id="evidence-report-heading" className="font-black">PR-ready Markdown evidence report</h2>
+              <p className="mt-1 max-w-3xl text-sm leading-6 text-[var(--ink-muted)]">
+                Generated locally from this exact run, attempt, policy evaluation, and active browser-only decision.
+                It is a review artifact, not proof of complete capture or runtime isolation.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={copyEvidenceReport}
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--border)] bg-white px-4 text-sm font-black hover:bg-[var(--surface-muted)]"
+              >
+                <Copy className="size-4" aria-hidden="true" />
+                Copy Markdown
+              </button>
+              <button
+                type="button"
+                onClick={downloadEvidenceReport}
+                className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[var(--ink)] px-4 text-sm font-black text-white hover:bg-[var(--accent-strong)]"
+              >
+                <Download className="size-4" aria-hidden="true" />
+                Download .md
+              </button>
+            </div>
+          </div>
+          {reportStatus ? (
+            <p
+              className={cx(
+                "border-t border-[var(--border)] px-5 py-3 text-sm font-bold",
+                reportStatus.tone === "success"
+                  ? "bg-[var(--verified-fill)] text-[var(--verified-ink)]"
+                  : "bg-[var(--blocked-fill)] text-[var(--blocked-ink)]",
+              )}
+              role={reportStatus.tone === "error" ? "alert" : "status"}
+            >
+              {reportStatus.text}
+            </p>
+          ) : null}
+          <details className="border-t border-[var(--border)] bg-[var(--surface-muted)]">
+            <summary className="min-h-11 cursor-pointer px-5 py-3 text-sm font-black text-[var(--interactive)]">
+              Preview generated Markdown
+            </summary>
+            <pre className="max-h-96 overflow-auto border-t border-[var(--border)] bg-[#10211f] p-5 text-xs leading-6 text-[#e9f4ef]">
+              <code>{evidenceReport}</code>
+            </pre>
+          </details>
+        </Card>
+      </section>
 
       <Card className="mt-8 grid gap-4 p-5 md:grid-cols-[auto_1fr_auto] md:items-center">
         <div className="grid size-10 place-items-center rounded-xl bg-[var(--surface-muted)]">
