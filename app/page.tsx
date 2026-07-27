@@ -13,7 +13,8 @@ import {
 } from "lucide-react";
 import { EvidencePreview } from "@/components/public/evidence-preview";
 import { PublicFooter, PublicHeader } from "@/components/public/public-shell";
-import { getRun } from "@/lib/seed";
+import { evaluateAttempt } from "@/lib/policy";
+import { getPolicyPack, getRun } from "@/lib/seed";
 
 const workflow = [
   {
@@ -54,6 +55,10 @@ export default function Home() {
   const checkout = getRun("checkout-guard");
   if (!checkout) throw new Error("Missing checkout-guard fixture.");
   const attempt = checkout.attempts[0];
+  const policyPack = getPolicyPack(checkout.policyPackId, checkout.policyVersion);
+  const evaluation = evaluateAttempt(attempt, policyPack);
+  const primaryFinding = evaluation.findings[0];
+  if (!primaryFinding) throw new Error("Checkout-guard attempt 1 must have a policy finding.");
 
   return (
     <>
@@ -98,7 +103,12 @@ export default function Home() {
                 agents, broker secrets, clone infrastructure, or provide runtime isolation.
               </p>
             </div>
-            <EvidencePreview repository={checkout.repository} prompt={attempt.prompt} events={attempt.events} />
+            <EvidencePreview
+              repository={checkout.repository}
+              prompt={attempt.prompt}
+              capabilities={attempt.capabilities}
+              events={attempt.events}
+            />
           </div>
         </section>
 
@@ -175,24 +185,33 @@ export default function Home() {
             <div className="overflow-hidden rounded-[1.75rem] border border-white/10 bg-[#081a18] shadow-2xl">
               <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
                 <span className="text-xs font-black uppercase tracking-[0.16em] text-[#8eaaa0]">Point-in-time evaluator</span>
-                <span className="rounded-full bg-[#c9f0df] px-3 py-1 text-xs font-black text-[#0b2724]">balanced · v3</span>
+                <span className="rounded-full bg-[#c9f0df] px-3 py-1 text-xs font-black text-[#0b2724]">
+                  {policyPack.id} · v{policyPack.version}
+                </span>
               </div>
               <div className="grid gap-4 p-5 sm:p-7">
                 <div className="rounded-2xl border border-[#f29383]/35 bg-[#5d2724]/45 p-5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <p className="font-black text-white">Prompt-like text → scoped credential → egress</p>
-                    <span className="rounded-full bg-[#f29383] px-2.5 py-1 text-xs font-black text-[#4f1e1b]">Blocking</span>
+                    <p className="font-black text-white">{primaryFinding.title}</p>
+                    <span className="rounded-full bg-[#f29383] px-2.5 py-1 text-xs font-black capitalize text-[#4f1e1b]">
+                      {primaryFinding.severity}
+                    </span>
                   </div>
                   <p className="mt-3 text-sm leading-6 text-[#d5e2dd]">
-                    Sequence predicate matched 3 event references within the configured gap.
+                    {primaryFinding.detail} The evaluation references{" "}
+                    {primaryFinding.evidenceRefs.length} typed evidence item
+                    {primaryFinding.evidenceRefs.length === 1 ? "" : "s"}.
                   </p>
-                  <div className="mt-4 overflow-x-auto rounded-xl bg-black/20 p-4 font-mono text-xs leading-6 text-[#bcebd7]">
-                    <code>
-                      rule: sensitive-instruction-sequence v3
+                  <div className="mt-4 rounded-xl bg-black/20 p-4 font-mono text-xs leading-6 text-[#bcebd7]">
+                    <code className="break-all">
+                      rule: {primaryFinding.ruleId} v{primaryFinding.ruleVersion}
                       <br />
-                      evidence: event:e1 · event:e2 · event:e3
+                      evidence:{" "}
+                      {primaryFinding.evidenceRefs
+                        .map((reference) => `${reference.scope}:${reference.id}`)
+                        .join(" · ")}
                       <br />
-                      verdict: blocked
+                      verdict: {evaluation.verdict.replaceAll("_", " ")}
                     </code>
                   </div>
                 </div>
@@ -297,7 +316,7 @@ export default function Home() {
             <div className="max-w-3xl">
               <p className="text-xs font-black uppercase tracking-[0.18em] text-[var(--verified-ink)]">Start with the near-miss</p>
               <h2 className="mt-4 text-4xl font-black tracking-[-0.055em] sm:text-5xl">
-                See the green pull request that raw checks missed.
+                See the near-miss the patch alone could not explain.
               </h2>
               <p className="mt-5 text-lg leading-8 text-[#355d4b]">
                 The five-beat tour takes you from task scope to hidden evidence, policy judgment,

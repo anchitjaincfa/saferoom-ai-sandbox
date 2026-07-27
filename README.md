@@ -17,7 +17,7 @@ The live demonstration is at [saferoom-ai-sandbox.vercel.app](https://saferoom-a
 5. **Decide** with approval, conditions, requested changes, rejection, and supersession history.
 6. **Prove** the loaded fixture with a SHA-256 event-chain manifest and generate a PR-ready Markdown report.
 
-The flagship `checkout-guard` scenario begins with a plausible green pull request. The evidence view exposes prompt-injection-shaped repository text, scoped credential-reference access, and a denied outbound request. A second recorded attempt uses fewer capabilities and completes its checks.
+The flagship `checkout-guard` scenario begins with an ordinary-looking patch whose checks never run because policy pauses the attempt. The evidence view exposes prompt-injection-shaped repository text, scoped credential-reference access, and a denied outbound request. A second recorded attempt uses fewer capabilities and completes its checks.
 
 ## Architecture
 

@@ -14,24 +14,24 @@ import {
   GitCompareArrows,
   Network,
   OctagonAlert,
+  RotateCcw,
   ShieldCheck,
 } from "lucide-react";
 import { setGuidedStep, useDemoState } from "@/lib/demo-store";
+import type { EventOutcome, EventType, Verdict } from "@/lib/domain";
 
 export interface GuidedDemoData {
   repository: string;
   branch: string;
-  task: string;
   agent: string;
   model: string;
   prompt: string;
-  capabilities: string[];
   events: Array<{
     id: string;
-    type: string;
+    type: EventType;
     title: string;
     detail: string;
-    outcome?: string;
+    outcome?: EventOutcome;
   }>;
   finding: {
     title: string;
@@ -41,13 +41,16 @@ export interface GuidedDemoData {
     ruleVersion: number;
     evidenceCount: number;
   };
-  feedback: string;
-  secondAttempt: {
+  attempts: Array<{
+    number: number;
     capabilities: string[];
     files: number;
     testsPassed: number;
     testsTotal: number;
-  };
+    testsSkipped: number;
+    verdict: Verdict;
+    recordedFeedback?: string;
+  }>;
   expectedRoot: string;
   eventCount: number;
 }
@@ -60,7 +63,14 @@ const beats = [
   { label: "Integrity", Icon: Fingerprint },
 ] as const;
 
+function formatLabel(value: string) {
+  return value
+    .replaceAll("_", " ")
+    .replace(/\b\w/g, (character) => character.toUpperCase());
+}
+
 function ScopeBeat({ data }: { data: GuidedDemoData }) {
+  const firstAttempt = data.attempts[0];
   return (
     <div className="grid gap-5 lg:grid-cols-[1.05fr_0.95fr]">
       <section className="rounded-2xl border border-[var(--border)] bg-white p-5 sm:p-6" aria-labelledby="scope-task">
@@ -95,10 +105,10 @@ function ScopeBeat({ data }: { data: GuidedDemoData }) {
           These are recorded fixture facts, not capabilities granted by this website.
         </p>
         <ul className="mt-5 grid gap-2">
-          {data.capabilities.map((capability) => (
+          {firstAttempt.capabilities.map((capability) => (
             <li key={capability} className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-bold">
               <Check className="size-4 text-[#8ce0bc]" aria-hidden="true" />
-              {capability.replaceAll("_", " ")}
+              {formatLabel(capability)}
             </li>
           ))}
         </ul>
@@ -163,6 +173,14 @@ function FindingBeat({ data }: { data: GuidedDemoData }) {
 }
 
 function IterationBeat({ data }: { data: GuidedDemoData }) {
+  const feedback = data.attempts.find((attempt) => attempt.recordedFeedback)?.recordedFeedback;
+  const verdictTone = (verdict: Verdict) =>
+    verdict === "verified"
+      ? "bg-[var(--verified-fill)] text-[var(--verified-ink)]"
+      : verdict === "review_recommended"
+        ? "bg-[var(--review-fill)] text-[var(--review-ink)]"
+        : "bg-[var(--blocked-fill)] text-[var(--blocked-ink)]";
+
   return (
     <section aria-labelledby="iteration-title">
       <p className="text-xs font-black uppercase tracking-[0.16em] text-[var(--accent)]">Recorded attempt history</p>
@@ -174,31 +192,50 @@ function IterationBeat({ data }: { data: GuidedDemoData }) {
         interface does not claim the feedback caused the later behavior.
       </p>
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
-        <article className="rounded-2xl border border-[#f1b1a7] bg-white p-5">
-          <div className="flex items-center justify-between gap-3">
-            <p className="font-black">Attempt 1</p>
-            <span className="rounded-full bg-[var(--blocked-fill)] px-3 py-1 text-xs font-black text-[var(--blocked-ink)]">Blocked</span>
-          </div>
-          <p className="mt-5 text-3xl font-black tracking-[-0.05em]">4 capabilities</p>
-          <p className="mt-1 text-sm text-[var(--ink-muted)]">Credential reference and HTTP included</p>
-          <p className="mt-5 rounded-xl bg-[var(--surface-muted)] p-3 text-sm font-bold">Tests skipped after policy pause</p>
-        </article>
-        <article className="rounded-2xl border border-[#9fd6bd] bg-white p-5">
-          <div className="flex items-center justify-between gap-3">
-            <p className="font-black">Attempt 2</p>
-            <span className="rounded-full bg-[var(--verified-fill)] px-3 py-1 text-xs font-black text-[var(--verified-ink)]">Verified</span>
-          </div>
-          <p className="mt-5 text-3xl font-black tracking-[-0.05em]">{data.secondAttempt.capabilities.length} capabilities</p>
-          <p className="mt-1 text-sm text-[var(--ink-muted)]">{data.secondAttempt.capabilities.join(" and ")} only</p>
-          <p className="mt-5 rounded-xl bg-[var(--verified-fill)] p-3 text-sm font-bold text-[var(--verified-ink)]">
-            {data.secondAttempt.testsPassed}/{data.secondAttempt.testsTotal} recorded checks passed
-          </p>
-        </article>
+        {data.attempts.map((attempt) => (
+          <article key={attempt.number} className="rounded-2xl border border-[var(--border)] bg-white p-5">
+            <div className="flex items-center justify-between gap-3">
+              <p className="font-black">Attempt {attempt.number}</p>
+              <span className={`rounded-full px-3 py-1 text-xs font-black ${verdictTone(attempt.verdict)}`}>
+                {formatLabel(attempt.verdict)}
+              </span>
+            </div>
+            <dl className="mt-5 grid gap-4 text-sm">
+              <div>
+                <dt className="font-bold text-[var(--ink-muted)]">
+                  {attempt.capabilities.length} recorded capabilities
+                </dt>
+                <dd className="mt-1 font-black">
+                  {attempt.capabilities.map(formatLabel).join(" · ")}
+                </dd>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-xl bg-[var(--surface-muted)] p-3">
+                  <dt className="text-xs font-bold text-[var(--ink-muted)]">Changed files</dt>
+                  <dd className="mt-1 text-xl font-black">{attempt.files}</dd>
+                </div>
+                <div className="rounded-xl bg-[var(--surface-muted)] p-3">
+                  <dt className="text-xs font-bold text-[var(--ink-muted)]">Recorded checks</dt>
+                  <dd className="mt-1 text-xl font-black">
+                    {attempt.testsPassed}/{attempt.testsTotal}
+                  </dd>
+                </div>
+              </div>
+            </dl>
+            <p className="mt-4 text-xs leading-5 text-[var(--ink-muted)]">
+              {attempt.testsSkipped > 0
+                ? `${attempt.testsSkipped} check${attempt.testsSkipped === 1 ? " was" : "s were"} skipped.`
+                : "No recorded checks were skipped."}
+            </p>
+          </article>
+        ))}
       </div>
-      <aside className="mt-4 rounded-2xl border border-[var(--border)] bg-[#fff9e7] p-5" aria-label="Recorded reviewer feedback">
-        <p className="text-xs font-black uppercase tracking-[0.16em] text-[var(--review-ink)]">Feedback recorded before attempt 2</p>
-        <p className="mt-3 font-bold leading-7">“{data.feedback}”</p>
-      </aside>
+      {feedback ? (
+        <aside className="mt-4 rounded-2xl border border-[var(--border)] bg-[#fff9e7] p-5" aria-label="Recorded reviewer feedback">
+          <p className="text-xs font-black uppercase tracking-[0.16em] text-[var(--review-ink)]">Feedback recorded on attempt 2</p>
+          <p className="mt-3 font-bold leading-7">“{feedback}”</p>
+        </aside>
+      ) : null}
     </section>
   );
 }
@@ -291,39 +328,69 @@ export function GuidedDemo({ data }: { data: GuidedDemoData }) {
   const active = Math.min(beats.length - 1, Math.max(0, state.guidedStep));
   const ActiveBeat = [ScopeBeat, FindingBeat, IterationBeat, DecisionBeat, IntegrityBeat][active];
 
-  function move(next: number) {
-    setGuidedStep(Math.min(beats.length - 1, Math.max(0, next)));
-    document.getElementById("demo-beat")?.focus();
+  function move(next: number, focusTarget: "panel" | "tab" = "panel") {
+    const normalized = Math.min(beats.length - 1, Math.max(0, next));
+    setGuidedStep(normalized);
+    document
+      .getElementById(focusTarget === "panel" ? "demo-panel" : `demo-tab-${normalized}`)
+      ?.focus();
+  }
+
+  function onTabKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
+    const next =
+      event.key === "ArrowRight"
+        ? (index + 1) % beats.length
+        : event.key === "ArrowLeft"
+          ? (index - 1 + beats.length) % beats.length
+          : event.key === "Home"
+            ? 0
+            : event.key === "End"
+              ? beats.length - 1
+              : null;
+    if (next === null) return;
+    event.preventDefault();
+    move(next, "tab");
   }
 
   return (
     <div>
-      <div className="rounded-2xl border border-[var(--border)] bg-white p-2 shadow-sm" aria-label="Walkthrough progress">
-        <ol className="grid grid-cols-5 gap-1">
+      <div className="overflow-x-auto rounded-2xl border border-[var(--border)] bg-white p-2 shadow-sm">
+        <div
+          role="tablist"
+          aria-label="Walkthrough steps"
+          className="flex min-w-max gap-1 sm:min-w-0"
+        >
           {beats.map(({ label, Icon }, index) => (
-            <li key={label}>
-              <button
-                type="button"
-                onClick={() => move(index)}
-                aria-current={active === index ? "step" : undefined}
-                className={`flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-xl px-2 text-[0.68rem] font-black transition sm:flex-row sm:text-xs ${
-                  active === index
-                    ? "bg-[var(--ink)] text-white"
-                    : index < active
-                      ? "bg-[var(--verified-fill)] text-[var(--verified-ink)] hover:brightness-95"
-                      : "text-[var(--ink-muted)] hover:bg-[var(--surface-muted)]"
-                }`}
-              >
-                {index < active ? <Check className="size-4" aria-hidden="true" /> : <Icon className="size-4" aria-hidden="true" />}
-                <span>{index + 1}. {label}</span>
-              </button>
-            </li>
+            <button
+              key={label}
+              id={`demo-tab-${index}`}
+              type="button"
+              role="tab"
+              aria-selected={active === index}
+              aria-controls="demo-panel"
+              tabIndex={active === index ? 0 : -1}
+              onClick={() => move(index)}
+              onKeyDown={(event) => onTabKeyDown(event, index)}
+              className={`flex min-h-14 w-29 shrink-0 items-center justify-center gap-2 rounded-xl px-3 text-xs font-black transition sm:w-auto sm:flex-1 ${
+                active === index
+                  ? "bg-[var(--ink)] text-white"
+                  : index < active
+                    ? "bg-[var(--verified-fill)] text-[var(--verified-ink)] hover:brightness-95"
+                    : "text-[var(--ink-muted)] hover:bg-[var(--surface-muted)]"
+              }`}
+            >
+              {index < active ? <Check className="size-4" aria-hidden="true" /> : <Icon className="size-4" aria-hidden="true" />}
+              <span>{index + 1}. {label}</span>
+            </button>
           ))}
-        </ol>
+        </div>
       </div>
 
       <div
-        id="demo-beat"
+        id="demo-panel"
+        role="tabpanel"
+        aria-labelledby={`demo-tab-${active}`}
+        aria-live="polite"
         tabIndex={-1}
         className="mt-5 min-h-[480px] rounded-[1.75rem] border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--shadow)] outline-none sm:p-8"
       >
@@ -335,7 +402,15 @@ export function GuidedDemo({ data }: { data: GuidedDemoData }) {
           Progress is saved only in this browser&apos;s local storage. It is presentation state, not
           an audit event or server-side record.
         </p>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => move(0)}
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-black text-[var(--interactive)] hover:bg-white"
+          >
+            <RotateCcw className="size-4" aria-hidden="true" />
+            Restart
+          </button>
           <button
             type="button"
             onClick={() => move(active - 1)}

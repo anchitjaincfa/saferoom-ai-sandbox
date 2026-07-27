@@ -173,6 +173,42 @@ export default function TrustPage() {
         </section>
 
         <section className="border-y border-[var(--border)] bg-white px-5 py-20 sm:px-8 lg:px-12 lg:py-24">
+          <div className="mx-auto grid w-full max-w-[1240px] gap-10 lg:grid-cols-[0.8fr_1.2fr]">
+            <div>
+              <CircleAlert className="size-9 text-[var(--review-ink)]" aria-hidden="true" />
+              <p className="mt-6 text-xs font-black uppercase tracking-[0.18em] text-[var(--review-ink)]">
+                Browser delivery hardening
+              </p>
+              <h2 className="mt-4 text-4xl font-black tracking-[-0.055em]">
+                Pragmatic demo headers, not a production CSP.
+              </h2>
+            </div>
+            <div className="grid gap-4">
+              <article className="rounded-2xl border border-[#e7c77f] bg-[#fff9e7] p-6">
+                <h3 className="font-black">Current Content Security Policy</h3>
+                <p className="mt-3 text-sm leading-6 text-[var(--ink-muted)]">
+                  This deployment&apos;s CSP permits <code className="rounded bg-white px-1.5 py-0.5 font-mono text-xs">&apos;unsafe-inline&apos;</code>{" "}
+                  for scripts and styles to support the current Next.js static delivery. That is a
+                  pragmatic compatibility tradeoff for this demonstration, not production browser
+                  hardening. A production deployment should remove those allowances and use
+                  request-scoped nonces or audited hashes.
+                </p>
+              </article>
+              <article className="rounded-2xl border border-[var(--border)] bg-[var(--canvas)] p-6">
+                <h3 className="font-black">Current HSTS scope</h3>
+                <p className="mt-3 text-sm leading-6 text-[var(--ink-muted)]">
+                  The app sets <code className="rounded bg-white px-1.5 py-0.5 font-mono text-xs">max-age=86400</code>,
+                  a 24-hour policy for supporting HTTPS user agents. It does not assert
+                  <code className="mx-1 rounded bg-white px-1.5 py-0.5 font-mono text-xs">includeSubDomains</code>
+                  or preload. Those broader host and domain guarantees are outside this
+                  repository&apos;s control.
+                </p>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <section className="px-5 py-20 sm:px-8 lg:px-12 lg:py-24">
           <div className="mx-auto w-full max-w-[1240px]">
             <p className="text-xs font-black uppercase tracking-[0.18em] text-[var(--accent)]">Threat model in brief</p>
             <h2 className="mt-4 text-4xl font-black tracking-[-0.055em]">Assume agents, tools, content, and evidence sources can fail.</h2>

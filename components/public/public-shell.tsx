@@ -51,6 +51,31 @@ export function PublicHeader({ current }: { current?: "demo" | "trust" }) {
           <ArrowRight className="size-4" aria-hidden="true" />
         </Link>
       </div>
+      <nav
+        className="mx-auto grid w-full max-w-[1440px] grid-cols-3 border-t border-[var(--border)] px-3 md:hidden"
+        aria-label="Mobile public navigation"
+      >
+        <Link
+          href="/#workflow"
+          className="flex min-h-11 items-center justify-center rounded-lg px-2 text-xs font-black text-[var(--ink-muted)] hover:bg-white hover:text-[var(--ink)]"
+        >
+          Workflow
+        </Link>
+        <Link
+          href="/demo"
+          aria-current={current === "demo" ? "page" : undefined}
+          className="flex min-h-11 items-center justify-center rounded-lg px-2 text-xs font-black text-[var(--ink-muted)] hover:bg-white hover:text-[var(--ink)]"
+        >
+          Demo
+        </Link>
+        <Link
+          href="/trust"
+          aria-current={current === "trust" ? "page" : undefined}
+          className="flex min-h-11 items-center justify-center rounded-lg px-2 text-xs font-black text-[var(--ink-muted)] hover:bg-white hover:text-[var(--ink)]"
+        >
+          Trust
+        </Link>
+      </nav>
     </header>
   );
 }

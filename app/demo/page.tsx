@@ -17,18 +17,19 @@ export default function DemoPage() {
   const first = run.attempts[0];
   const second = run.attempts[1];
   const pack = getPolicyPack(run.policyPackId, run.policyVersion);
-  const evaluation = evaluateAttempt(first, pack);
-  const finding = evaluation.findings[0];
+  const evaluatedAttempts = run.attempts.map((attempt) => ({
+    attempt,
+    evaluation: evaluateAttempt(attempt, pack),
+  }));
+  const finding = evaluatedAttempts[0].evaluation.findings[0];
   if (!finding || !second.recordedFeedback) throw new Error("Checkout demo fixture is incomplete.");
 
   const data: GuidedDemoData = {
     repository: run.repository,
     branch: run.branch,
-    task: run.task,
     agent: run.agent,
     model: run.model,
     prompt: first.prompt,
-    capabilities: first.capabilities,
     events: first.events.map(({ id, type, title, detail, outcome }) => ({
       id,
       type,
@@ -44,13 +45,16 @@ export default function DemoPage() {
       ruleVersion: finding.ruleVersion,
       evidenceCount: finding.evidenceRefs.length,
     },
-    feedback: second.recordedFeedback,
-    secondAttempt: {
-      capabilities: second.capabilities,
-      files: second.files.length,
-      testsPassed: second.tests.filter((test) => test.status === "passed").length,
-      testsTotal: second.tests.length,
-    },
+    attempts: evaluatedAttempts.map(({ attempt, evaluation }) => ({
+      number: attempt.number,
+      capabilities: attempt.capabilities,
+      files: attempt.files.length,
+      testsPassed: attempt.tests.filter((test) => test.status === "passed").length,
+      testsTotal: attempt.tests.length,
+      testsSkipped: attempt.tests.filter((test) => test.status === "skipped").length,
+      verdict: evaluation.verdict,
+      recordedFeedback: attempt.recordedFeedback,
+    })),
     expectedRoot: EVIDENCE_ROOTS[first.id],
     eventCount: first.events.length,
   };

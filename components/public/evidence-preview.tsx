@@ -20,13 +20,24 @@ const eventIcons = {
 export function EvidencePreview({
   repository,
   prompt,
+  capabilities,
   events,
 }: {
   repository: string;
   prompt: string;
+  capabilities: string[];
   events: EvidenceEvent[];
 }) {
   const visibleEvents = events.filter((event) => event.type !== "capability_snapshot");
+  const blockedEvents = events.filter((event) => event.outcome === "blocked");
+  const status =
+    blockedEvents.length > 0
+      ? `Blocked · ${blockedEvents.length} denied event${blockedEvents.length === 1 ? "" : "s"}`
+      : "Completed · recorded";
+  const capabilityLabel = (capability: string) =>
+    capability
+      .replaceAll("_", " ")
+      .replace(/\b\w/g, (character) => character.toUpperCase());
 
   return (
     <div className="overflow-hidden rounded-[1.75rem] border border-white/10 bg-[#0a211f] text-[#e9f4ef] shadow-2xl shadow-[#0b2724]/20">
@@ -37,8 +48,14 @@ export function EvidencePreview({
           <span className="size-2.5 rounded-full bg-[#74c9a2]" />
           <span className="ml-2 text-xs font-bold text-[#8eaaa0]">{repository}</span>
         </div>
-        <span className="rounded-full bg-[#ffe0dc] px-3 py-1 text-xs font-black text-[#942f26]">
-          Blocked · recorded
+        <span
+          className={`rounded-full px-3 py-1 text-xs font-black ${
+            blockedEvents.length > 0
+              ? "bg-[#ffe0dc] text-[#942f26]"
+              : "bg-[#d9f4e7] text-[#14613e]"
+          }`}
+        >
+          {status}
         </span>
       </div>
 
@@ -47,9 +64,9 @@ export function EvidencePreview({
           <p className="text-[0.68rem] font-black uppercase tracking-[0.18em] text-[#74c9a2]">Task &amp; capability snapshot</p>
           <p className="mt-4 text-lg font-bold leading-7 text-white">{prompt}</p>
           <div className="mt-6 flex flex-wrap gap-2">
-            {["shell", "filesystem", "credential ref", "HTTP"].map((capability) => (
+            {capabilities.map((capability) => (
               <span key={capability} className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-bold">
-                {capability}
+                {capabilityLabel(capability)}
               </span>
             ))}
           </div>
